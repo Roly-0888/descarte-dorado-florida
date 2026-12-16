@@ -43,7 +43,30 @@ $('backupFile').onchange=async e=>{
 };
 function renderRecent(){const a=[...db.draws].reverse().slice(0,12);$('recent').innerHTML=a.length?a.map(x=>'<div>'+x.date+' · '+(x.draw==='tarde'?'Tarde':'Noche')+' · <b class="gold">'+x.result+'</b></div>').join(''):'Todavía no hay resultados.';}
 function decena(n){return Number(n);}function terminal(n){return Number(n)%10;}
-function calc(history){let ds=Array(10).fill(0),ts=Array(10).fill(0);history.forEach(x=>{ds[decena(x.result[1])]++;ts[terminal(x.result[2])]++;});let recent=history.slice(-20);let rd=Array(10).fill(0),rt=Array(10).fill(0);recent.forEach(x=>{rd[decena(x.result[1])]++;rt[terminal(x.result[2])]++;});const rank=(all,rec)=>Array.from({length:10},(_,i)=>i).sort((a,b)=>(all[a]*0.6+rec[a]*0.4)-(all[b]*0.6+rec[b]*0.4)||a-b).slice(0,7);const scores=Array.from({length:10},(_,i)=>({n:i,s:allScore(ds[i],rd[i])}));function allScore(a,b){return a*0.6+b*0.4;}const survivorsD=scores.sort((a,b)=>b.s-a.s||a.n-b.n).slice(0,3).map(x=>x.n);const scoresT=Array.from({length:10},(_,i)=>({n:i,s:allScore(ts[i],rt[i])}));const survivorsT=scoresT.sort((a,b)=>b.s-a.s||a.n-b.n).slice(0,3).map(x=>x.n);return {decenas:rank(ds,rd),terminales:rank(ts,rt),survivorsD,survivorsT,count:history.length};}
+function calc(history){
+ // Normaliza ambas ventanas a proporciones antes de aplicar 60/40.
+ // Así la ventana histórica y la de los últimos 20 sorteos pesan según
+ // el porcentaje acordado, no según el tamaño desigual de sus muestras.
+ const ds=Array(10).fill(0),ts=Array(10).fill(0);
+ history.forEach(x=>{ds[decena(x.result[1])]++;ts[terminal(x.result[2])]++;});
+ const recent=history.slice(-20),rd=Array(10).fill(0),rt=Array(10).fill(0);
+ recent.forEach(x=>{rd[decena(x.result[1])]++;rt[terminal(x.result[2])]++;});
+ const score=(all,recentCount,total,recentTotal)=>0.6*(all/total)+0.4*(recentCount/recentTotal);
+ const rank=(all,rec,total,recentTotal)=>Array.from({length:10},(_,i)=>i)
+  .sort((a,b)=>score(all[a],rec[a],total,recentTotal)-score(all[b],rec[b],total,recentTotal)||a-b)
+  .slice(0,7);
+ const rankedD=Array.from({length:10},(_,i)=>({n:i,s:score(ds[i],rd[i],history.length,recent.length)}))
+  .sort((a,b)=>b.s-a.s||a.n-b.n);
+ const rankedT=Array.from({length:10},(_,i)=>({n:i,s:score(ts[i],rt[i],history.length,recent.length)}))
+  .sort((a,b)=>b.s-a.s||a.n-b.n);
+ return {
+  decenas:rank(ds,rd,history.length,recent.length),
+  terminales:rank(ts,rt,history.length,recent.length),
+  survivorsD:rankedD.slice(0,3).map(x=>x.n),
+  survivorsT:rankedT.slice(0,3).map(x=>x.n),
+  count:history.length
+ };
+}
 $('generate').onclick=()=>{const src=$('source').value;const history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('output').textContent='Necesitamos al menos 5 resultados históricos de ese horario para generar un análisis inicial. Guarda o importa resultados.';return;}const c=calc(history);const target=src==='tarde'?'Noche · 9:45 PM':'Tarde · 1:30 PM del día siguiente';const id=Date.now();db.evaluations.push({id,source:src,target,decenas:c.decenas,terminales:c.terminales,historyCount:c.count,status:'pendiente'});saveDB();$('output').innerHTML='<div>Próximo horario: <b>'+target+'</b></div><p>Decenas descartadas</p><div class="numbers">'+c.decenas.map(n=>String(n).padStart(2,'0')).join(' · ')+'</div><p>Terminales descartados</p><div class="numbers">'+c.terminales.join(' · ')+'</div><p class="muted">Base analizada: '+c.count+' resultados. Los dígitos se ordenan por menor frecuencia histórica y reciente combinada (60% histórica, 40% últimos 20).</p><label>Al conocer el próximo resultado, introdúcelo para evaluar el descarte</label><input id="evalResult" inputmode="numeric" maxlength="3" placeholder="Resultado Pick 3"><button class="btn primary" style="width:100%;margin-top:8px" id="check">Evaluar descarte</button>'; $('check').onclick=()=>evaluate(id,$('evalResult').value);};
 function evaluate(id,r){if(!/^\d{3}$/.test(r)){alert('Escribe las tres cifras del resultado.');return;}const e=db.evaluations.find(x=>x.id===id);if(!e||e.status!=='pendiente'){alert('Esta evaluación ya fue completada.');return;}const d=decena(r[1]),t=terminal(r[2]);e.result=r;e.actualDecena=d;e.actualTerminal=t;e.decenaHit=!e.decenas.includes(d);e.terminalHit=!e.terminales.includes(t);e.status='evaluada';addDraw(today(),e.target.startsWith('Noche')?'noche':'tarde',r);saveDB();$('output').innerHTML='<p>Resultado: <b class="gold">'+r+'</b></p><p>Decena '+d+': '+(e.decenaHit?'<span class="ok">descarte acertado</span>':'<span class="danger">apareció en los descartes</span>')+'</p><p>Terminal '+t+': '+(e.terminalHit?'<span class="ok">descarte acertado</span>':'<span class="danger">apareció en los descartes</span>')+'</p>';renderRecent();renderStats();}
 function renderStats(){const now=new Date();const month=now.toLocaleDateString('es-ES',{month:'long',year:'numeric'});const all=db.evaluations.filter(x=>x.status==='evaluada'&&(()=>{const d=new Date(x.id);return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();})());const group=(draw,label)=>{const a=all.filter(x=>x.source===draw);if(!a.length)return '<div class="stat-card"><h3>'+label+'</h3><p class="muted">Aún no hay evaluaciones este mes.</p></div>';const dh=a.filter(x=>x.decenaHit).length,th=a.filter(x=>x.terminalHit).length;return '<div class="stat-card"><h3>'+label+'</h3><p class="muted">'+a.length+' evaluaciones</p><b>Decenas</b><div class="big good">'+dh+'</div><div class="muted">Aciertos · '+(a.length-dh)+' fallos</div><p><b>'+(100*dh/a.length).toFixed(1)+'%</b> de acierto</p><b>Terminales</b><div class="big good">'+th+'</div><div class="muted">Aciertos · '+(a.length-th)+' fallos</div><p><b>'+(100*th/a.length).toFixed(1)+'%</b> de acierto</p></div>';};$('statistics').innerHTML='<p><b>Estadísticas de '+month+'</b></p><div class="stat-cards">'+group('tarde','FLORIDA DÍA · 1:30 PM')+group('noche','FLORIDA NOCHE · 9:45 PM')+'</div><p class="muted">Los horarios se calculan por separado. Un acierto significa que el dígito observado no estaba entre los siete descartados. El resumen mensual cambia al comenzar otro mes; los resultados y evaluaciones anteriores se conservan.</p>';}
