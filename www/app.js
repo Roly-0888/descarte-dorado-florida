@@ -8,6 +8,39 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
 function addDraw(date,draw,result){result=String(result).trim();if(!/^\d{3}$/.test(result))return false;if(db.draws.some(x=>x.date===date&&x.draw===draw&&x.result===result))return false;db.draws.push({date,draw,result,created:Date.now()});db.draws.sort((a,b)=>(a.date+a.draw).localeCompare(b.date+b.draw));saveDB();return true;}
 $('save').onclick=()=>{const ok=addDraw($('date').value,$('draw').value,$('result').value);$('result').value='';renderRecent();alert(ok?'Resultado guardado.':'Revisa la fecha y las tres cifras; puede estar repetido.');};
 $('import').onclick=()=>{let count=0;for(const line of $('bulk').value.split(/\n+/)){const p=line.trim().split(/[,;\s]+/);if(p.length>=3&&addDraw(p[0],p[1].toLowerCase().startsWith('n')?'noche':'tarde',p[2]))count++;}renderRecent();alert('Se importaron '+count+' resultados válidos.');};
+
+// COPIA DE SEGURIDAD: resultados, evaluaciones y fotografías locales.
+function makeBackup(){
+ const backup={app:'Descarte Dorado Florida',formatVersion:1,createdAt:new Date().toISOString(),data:db,photos:{left:localStorage.getItem(PHOTO_LEFT)||null,right:localStorage.getItem(PHOTO_RIGHT)||null}};
+ const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='respaldo-descarte-dorado-'+today()+'.json';
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ alert('Copia de seguridad creada. Busca el archivo JSON en Descargas y guárdalo en un lugar seguro.');
+}
+$('backupExport').onclick=makeBackup;
+$('backupFile').onchange=async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ try{
+  const backup=JSON.parse(await file.text());
+  if(!backup||backup.app!=='Descarte Dorado Florida'||backup.formatVersion!==1||!backup.data||!Array.isArray(backup.data.draws)||!Array.isArray(backup.data.evaluations))throw new Error('El archivo no tiene el formato de una copia válida de Descarte Dorado Florida.');
+  if(!confirm('Se encontraron '+backup.data.draws.length+' resultados y '+backup.data.evaluations.length+' evaluaciones. Al restaurar, estos datos reemplazarán los datos actuales de esta instalación. ¿Deseas continuar?'))return;
+  const oldDB=localStorage.getItem(KEY),oldLeft=localStorage.getItem(PHOTO_LEFT),oldRight=localStorage.getItem(PHOTO_RIGHT);
+  try{
+   localStorage.setItem(KEY,JSON.stringify(backup.data));
+   if(backup.photos&&backup.photos.left)localStorage.setItem(PHOTO_LEFT,backup.photos.left);else localStorage.removeItem(PHOTO_LEFT);
+   if(backup.photos&&backup.photos.right)localStorage.setItem(PHOTO_RIGHT,backup.photos.right);else localStorage.removeItem(PHOTO_RIGHT);
+  }catch(err){
+   if(oldDB===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,oldDB);
+   if(oldLeft===null)localStorage.removeItem(PHOTO_LEFT);else localStorage.setItem(PHOTO_LEFT,oldLeft);
+   if(oldRight===null)localStorage.removeItem(PHOTO_RIGHT);else localStorage.setItem(PHOTO_RIGHT,oldRight);
+   throw err;
+  }
+  db=backup.data;renderRecent();renderStats();$('backtestOutput').textContent='Copia restaurada. Ejecuta la prueba histórica cuando quieras.';$('output').textContent='Copia restaurada.';$('forecastOutput').textContent='Copia restaurada. Genera un nuevo pronóstico cuando quieras.';
+  alert('Copia restaurada correctamente: '+db.draws.length+' resultados y '+db.evaluations.length+' evaluaciones.');
+ }catch(err){alert('No se pudo restaurar la copia: '+err.message);}
+ finally{e.target.value='';}
+};
 function renderRecent(){const a=[...db.draws].reverse().slice(0,12);$('recent').innerHTML=a.length?a.map(x=>'<div>'+x.date+' · '+(x.draw==='tarde'?'Tarde':'Noche')+' · <b class="gold">'+x.result+'</b></div>').join(''):'Todavía no hay resultados.';}
 function decena(n){return Number(n);}function terminal(n){return Number(n)%10;}
 function calc(history){let ds=Array(10).fill(0),ts=Array(10).fill(0);history.forEach(x=>{ds[decena(x.result[1])]++;ts[terminal(x.result[2])]++;});let recent=history.slice(-20);let rd=Array(10).fill(0),rt=Array(10).fill(0);recent.forEach(x=>{rd[decena(x.result[1])]++;rt[terminal(x.result[2])]++;});const rank=(all,rec)=>Array.from({length:10},(_,i)=>i).sort((a,b)=>(all[a]*0.6+rec[a]*0.4)-(all[b]*0.6+rec[b]*0.4)||a-b).slice(0,7);const scores=Array.from({length:10},(_,i)=>({n:i,s:allScore(ds[i],rd[i])}));function allScore(a,b){return a*0.6+b*0.4;}const survivorsD=scores.sort((a,b)=>b.s-a.s||a.n-b.n).slice(0,3).map(x=>x.n);const scoresT=Array.from({length:10},(_,i)=>({n:i,s:allScore(ts[i],rt[i])}));const survivorsT=scoresT.sort((a,b)=>b.s-a.s||a.n-b.n).slice(0,3).map(x=>x.n);return {decenas:rank(ds,rd),terminales:rank(ts,rt),survivorsD,survivorsT,count:history.length};}
