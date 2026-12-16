@@ -4,7 +4,7 @@ let db=JSON.parse(localStorage.getItem(KEY)||'{"draws":[],"evaluations":[]}');
 const saveDB=()=>localStorage.setItem(KEY,JSON.stringify(db));
 const today=()=>new Date().toLocaleDateString('en-CA');
 $('date').value=today();
-document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));['results','discard','stats'].forEach(id=>$(id).classList.toggle('hidden',id!==b.dataset.tab));if(b.dataset.tab==='stats')renderStats();}));
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));['results','discard','stats','backtest'].forEach(id=>$(id).classList.toggle('hidden',id!==b.dataset.tab));if(b.dataset.tab==='stats')renderStats();if(b.dataset.tab==='backtest')$('backtestOutput').textContent='Selecciona el horario y ejecuta la prueba.';}));
 function addDraw(date,draw,result){result=String(result).trim();if(!/^\d{3}$/.test(result))return false;if(db.draws.some(x=>x.date===date&&x.draw===draw&&x.result===result))return false;db.draws.push({date,draw,result,created:Date.now()});db.draws.sort((a,b)=>(a.date+a.draw).localeCompare(b.date+b.draw));saveDB();return true;}
 $('save').onclick=()=>{const ok=addDraw($('date').value,$('draw').value,$('result').value);$('result').value='';renderRecent();alert(ok?'Resultado guardado.':'Revisa la fecha y las tres cifras; puede estar repetido.');};
 $('import').onclick=()=>{let count=0;for(const line of $('bulk').value.split(/\n+/)){const p=line.trim().split(/[,;\s]+/);if(p.length>=3&&addDraw(p[0],p[1].toLowerCase().startsWith('n')?'noche':'tarde',p[2]))count++;}renderRecent();alert('Se importaron '+count+' resultados válidos.');};
@@ -16,3 +16,40 @@ function evaluate(id,r){if(!/^\d{3}$/.test(r)){alert('Escribe las tres cifras de
 function renderStats(){const a=db.evaluations.filter(x=>x.status==='evaluada');if(!a.length){$('statistics').textContent='Aún no hay evaluaciones completadas.';return;}const dh=a.filter(x=>x.decenaHit).length,th=a.filter(x=>x.terminalHit).length;$('statistics').innerHTML='<p>Evaluaciones completadas: <b>'+a.length+'</b></p><p>Decenas: '+dh+' aciertos de descarte / '+(a.length-dh)+' fallos · '+(100*dh/a.length).toFixed(1)+'%</p><p>Terminales: '+th+' aciertos de descarte / '+(a.length-th)+' fallos · '+(100*th/a.length).toFixed(1)+'%</p><p class="muted">Un acierto significa que el dígito observado no estaba en los siete descartes de esa categoría. No significa que el sorteo haya sido predicho.</p>';}
 renderRecent();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+
+
+// PRUEBA HISTORICA: usa solo resultados previos a cada sorteo evaluado.
+function runHistoricalTest(){
+ const draw=$('backtestDraw').value;
+ const history=db.draws.filter(x=>x.draw===draw).slice().sort((a,b)=>a.date.localeCompare(b.date));
+ const warmup=5;
+ if(history.length<=warmup){
+  $('backtestOutput').innerHTML='Hay '+history.length+' resultados de este horario. Se necesitan al menos '+(warmup+1)+' para realizar una primera evaluación retrospectiva.';
+  return;
+ }
+ let evaluated=0,decenaHits=0,terminalHits=0,details=[];
+ for(let i=warmup;i<history.length;i++){
+  const prior=history.slice(0,i);
+  const prediction=calc(prior);
+  const actual=history[i];
+  const d=decena(actual.result[1]),t=terminal(actual.result[2]);
+  const dh=!prediction.decenas.includes(d),th=!prediction.terminales.includes(t);
+  evaluated++;if(dh)decenaHits++;if(th)terminalHits++;
+  details.push({date:actual.date,result:actual.result,dh,th});
+ }
+ const pct=n=>(100*n/evaluated).toFixed(1);
+ const baseline=30;
+ const decPct=Number(pct(decenaHits)),termPct=Number(pct(terminalHits));
+ const label=draw==='tarde'?'Día · 1:30 PM':'Noche · 9:45 PM';
+ $('backtestOutput').innerHTML=
+  '<p><b>'+label+'</b></p>'+
+  '<p>Resultados históricos disponibles: <b>'+history.length+'</b></p>'+
+  '<p>Sorteos evaluados: <b>'+evaluated+'</b> (se usaron los primeros '+warmup+' como base inicial).</p>'+
+  '<table><thead><tr><th>Modalidad</th><th>Aciertos</th><th>Fallos</th><th>% acierto</th><th>Referencia aleatoria</th></tr></thead><tbody>'+
+  '<tr><td>Decenas</td><td>'+decenaHits+'</td><td>'+(evaluated-decenaHits)+'</td><td>'+pct(decenaHits)+'%</td><td>30%</td></tr>'+
+  '<tr><td>Terminales</td><td>'+terminalHits+'</td><td>'+(evaluated-terminalHits)+'</td><td>'+pct(terminalHits)+'%</td><td>30%</td></tr>'+
+  '</tbody></table>'+
+  '<p class="muted">Un acierto significa que la decena o terminal real quedó fuera de los siete descartes. Con siete descartes de diez, la referencia teórica es 30%. La comparación no demuestra capacidad predictiva ni garantiza resultados.</p>'+
+  '<details><summary>Ver sorteos evaluados</summary><div>'+details.map(x=>'<p>'+x.date+' · '+x.result+' · Decena: '+(x.dh?'acierto':'fallo')+' · Terminal: '+(x.th?'acierto':'fallo')+'</p>').join('')+'</div></details>';
+}
+$('runBacktest').onclick=runHistoricalTest;
