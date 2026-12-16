@@ -12,7 +12,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f6f1e5;font:16px system-ui,sans-serif}
 header{padding:24px 16px 18px;text-align:center;border-bottom:1px solid var(--line);background:#101010}
 h1{margin:0;color:var(--gold);font-size:23px;letter-spacing:1.5px}header p{margin:7px 0 0;color:var(--muted);font-size:13px}
-nav{display:flex;gap:8px;padding:12px;position:sticky;top:0;background:#090909;z-index:2}
+nav{display:flex;gap:7px;padding:10px;position:sticky;top:0;background:#090909;z-index:2;overflow-x:auto}nav button{min-width:112px;font-size:13px;padding:11px 8px;white-space:nowrap}
 nav button,.btn{border:1px solid var(--gold);background:#17130a;color:var(--gold);border-radius:10px;padding:12px 10px;font-weight:700;flex:1}
 nav button.active,.btn.primary{background:var(--gold);color:#111}
 main{padding:12px;max-width:720px;margin:auto}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
@@ -21,13 +21,13 @@ input,select,textarea{width:100%;padding:13px;border-radius:9px;border:1px solid
 textarea{min-height:110px;resize:vertical}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 button{cursor:pointer}.result{font-size:17px;line-height:1.8;overflow-wrap:anywhere}.gold{color:var(--gold);font-weight:700}.muted{color:var(--muted);font-size:13px}
 .hidden{display:none}.numbers{font-size:21px;letter-spacing:2px;color:var(--gold);font-weight:800}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line)}.stat-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat-card{background:#100e09;border:1px solid var(--line);border-radius:12px;padding:14px}.stat-card h3{margin:0 0 8px;color:var(--gold);font-size:16px}.stat-card .big{font-size:30px;font-weight:900}.stat-card .good{color:#9fd6a3}.stat-card .bad{color:#f08b78}.forecast-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.forecast-grid span{border:1px solid var(--gold);border-radius:12px;text-align:center;padding:15px 4px;color:var(--gold);font-size:26px;font-weight:900;background:#100e09}
 .notice{color:var(--muted);font-size:13px;line-height:1.5}.danger{color:#f0a56e}.ok{color:#9fd6a3}
 </style>
 </head>
 <body>
 <header><h1>DESCARTE DORADO</h1><p>FLORIDA · Tarde y noche</p></header>
-<nav><button class="active" data-tab="results">Resultados</button><button data-tab="discard">Descartes</button><button data-tab="stats">Estadísticas</button><button data-tab="backtest">Prueba histórica</button></nav>
+<nav><button class="active" data-tab="results">Resultados</button><button data-tab="discard">Descartes</button><button data-tab="forecast">Pronóstico</button><button data-tab="stats">Estadísticas</button><button data-tab="backtest">Prueba histórica</button></nav>
 <main>
 <section id="results">
 <div class="panel"><h2>Guardar resultado</h2>
@@ -45,8 +45,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 <button class="btn primary" id="generate" style="width:100%;margin-top:14px">Generar 7 decenas y 7 terminales</button>
 <div id="output" class="result" style="margin-top:16px">Guarda resultados para comenzar el análisis.</div></div>
 </section>
+<section id="forecast" class="hidden"><div class="panel"><h2>Pronóstico Florida</h2><p class="muted">Se toman las 3 decenas y los 3 terminales que quedan fuera de los descartes y se combinan para formar 9 números de dos cifras.</p><label for="forecastSource">Horario de referencia</label><select id="forecastSource"><option value="tarde">Usar tarde 1:30 PM para pronosticar NOCHE</option><option value="noche">Usar noche 9:45 PM para pronosticar TARDE</option></select><button class="btn primary" id="makeForecast" style="width:100%;margin-top:12px">Generar los 9 números</button><div id="forecastOutput" class="result" style="margin-top:14px">Genera el pronóstico cuando haya al menos 5 resultados del horario elegido.</div><div class="row"><div><label for="leftPhoto">Foto izquierda</label><input id="leftPhoto" type="file" accept="image/*"></div><div><label for="rightPhoto">Foto derecha</label><input id="rightPhoto" type="file" accept="image/*"></div></div><p class="muted">Puedes seleccionar las dos fotografías desde la galería del teléfono. Quedarán guardadas localmente para los próximos pronósticos.</p><button class="btn primary" id="sharePoster" style="width:100%;margin-top:12px">Crear y compartir imagen</button></div></section>
 <section id="stats" class="hidden"><div class="panel"><h2>Estadísticas del método</h2><div id="statistics" class="result muted">Aún no hay evaluaciones.</div></div></section>
-<section id="backtest" class="hidden"><div class="panel"><h2>Prueba histórica</h2><p class="muted">Simula el método usando únicamente resultados anteriores a cada sorteo. La prueba usa los resultados guardados en este teléfono y mantiene Día y Noche separados.</p><label for="backtestDraw">Horario que deseas evaluar</label><select id="backtestDraw"><option value="tarde">Florida Día · 1:30 PM</option><option value="noche">Florida Noche · 9:45 PM</option></select><button class="btn primary" id="runBacktest" style="width:100%;margin-top:14px">Ejecutar prueba histórica</button><div id="backtestOutput" class="result" style="margin-top:16px">Todavía no se ha ejecutado ninguna prueba.</div></div></section>
+<section id="backtest" class="hidden"><div class="panel"><h2>Prueba histórica</h2><p class="muted">Simula el método usando únicamente resultados anteriores a cada sorteo. La prueba usa los resultados guardados en este teléfono y mantiene Día y Noche separados.</p><label for="backtestDraw">Horario que deseas evaluar</label><select id="backtestDraw"><option value="tarde">Florida Tarde · 1:30 PM</option><option value="noche">Florida Noche · 9:45 PM</option></select><button class="btn primary" id="runBacktest" style="width:100%;margin-top:14px">Ejecutar prueba histórica</button><div id="backtestOutput" class="result" style="margin-top:16px">Todavía no se ha ejecutado ninguna prueba.</div></div></section>
 <p class="notice">Importante: los sorteos son aleatorios. Los descartes son un análisis estadístico experimental, no predicen resultados ni garantizan aciertos. La aplicación evalúa el método con los resultados guardados en este dispositivo.</p>
 </main>
 <script src="app.js"></script>
