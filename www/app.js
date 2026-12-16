@@ -70,24 +70,47 @@ function calc(history){
 }
 $('generate').onclick=()=>{const src=$('source').value;const history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('output').textContent='Necesitamos al menos 5 resultados históricos de ese horario para generar un análisis inicial. Guarda o importa resultados.';return;}const c=calc(history);const target=src==='tarde'?'Noche · 9:45 PM':'Tarde · 1:45 PM del día siguiente';const id=Date.now();db.evaluations.push({id,source:src,target,decenas:c.decenas,terminales:c.terminales,historyCount:c.count,status:'pendiente'});saveDB();$('output').innerHTML='<div>Próximo horario: <b>'+target+'</b></div><p>Decenas descartadas</p><div class="numbers">'+c.decenas.map(rangeLabel).join(' · ')+'</div><p>Terminales descartados</p><div class="numbers">'+c.terminales.join(' · ')+'</div><p class="muted">Base analizada: '+c.count+' resultados. Los dígitos se ordenan por menor frecuencia histórica y reciente combinada (60% histórica, 40% últimos 20).</p><label>Al conocer el próximo resultado, introdúcelo para evaluar el descarte</label><input id="evalResult" inputmode="numeric" maxlength="3" placeholder="Resultado Pick 3"><button class="btn primary" style="width:100%;margin-top:8px" id="check">Evaluar descarte</button>'; $('check').onclick=()=>evaluate(id,$('evalResult').value);};
 function evaluate(id,r){if(!/^\d{3}$/.test(r)){alert('Escribe las tres cifras del resultado.');return;}const e=db.evaluations.find(x=>x.id===id);if(!e||e.status!=='pendiente'){alert('Esta evaluación ya fue completada.');return;}const d=decena(r[1]),t=terminal(r[2]);e.result=r;e.actualDecena=d;e.actualTerminal=t;e.decenaHit=!e.decenas.includes(d);e.terminalHit=!e.terminales.includes(t);e.status='evaluada';addDraw(today(),e.target.startsWith('Noche')?'noche':'tarde',r);saveDB();$('output').innerHTML='<p>Resultado: <b class="gold">'+r+'</b></p><p>Decena '+d+': '+(e.decenaHit?'<span class="ok">descarte acertado</span>':'<span class="danger">apareció en los descartes</span>')+'</p><p>Terminal '+t+': '+(e.terminalHit?'<span class="ok">descarte acertado</span>':'<span class="danger">apareció en los descartes</span>')+'</p>';renderRecent();renderStats();}
+function statsRank(history,kind,mode){
+ const vals=history.map(x=>kind==='decenas'?Number(x.result[1]):Number(x.result[2]));
+ const counts=Array(10).fill(0);vals.forEach(n=>counts[n]++);
+ let scores=counts;
+ if(typeof mode==='number'){
+  scores=Array(10).fill(0);vals.slice(-mode).forEach(n=>scores[n]++);
+ }else if(mode==='60/40'){
+  const recent=vals.slice(-20),rc=Array(10).fill(0);recent.forEach(n=>rc[n]++);
+  scores=counts.map((n,i)=>.6*n/history.length+.4*rc[i]/Math.max(1,recent.length));
+ }else if(mode==='ausencia'){
+  scores=Array(10).fill(0).map((_,i)=>{const at=vals.lastIndexOf(i);return at<0?-vals.length:-(vals.length-1-at);});
+ }
+ return Array.from({length:10},(_,i)=>i).sort((a,b)=>scores[a]-scores[b]||a-b).slice(0,7);
+}
+function monthlyMethodTest(){
+ const all=db.draws.filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)&&/^\\d{3}$/.test(x.result)).slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.draw==='tarde'?-1:1));
+ if(!all.length)return {month:'',rows:[],n:0};
+ const month=all[all.length-1].date.slice(0,7),modes=[['Últimos 5',5],['Últimos 10',10],['Últimos 20',20],['Últimos 30',30],['Últimos 50',50],['Todo el historial','all'],['Método actual 60/40','60/40'],['Mayor ausencia','ausencia']];
+ const rows=modes.map(([name,mode])=>({name,mode,dh:0,df:0,th:0,tf:0,n:0}));
+ for(const target of all.filter(x=>x.date.slice(0,7)===month)){
+  const source=target.draw==='noche'?'tarde':'noche';
+  const prior=all.filter(x=>x.draw===source&&(x.date<target.date||(x.date===target.date&&source==='tarde'&&target.draw==='noche')));
+  if(prior.length<10)continue;
+  rows.forEach(row=>{
+   const hist=row.mode==='all'||row.mode==='60/40'||row.mode==='ausencia'?prior:prior.slice(-row.mode);
+   const d=Number(target.result[1]),t=Number(target.result[2]);
+   if(!statsRank(hist,'decenas',row.mode).includes(d))row.dh++;else row.df++;
+   if(!statsRank(hist,'terminales',row.mode).includes(t))row.th++;else row.tf++;
+   row.n++;
+  });
+ }
+ return {month,rows:rows.filter(x=>x.n),n:rows.reduce((v,x)=>Math.max(v,x.n),0)};
+}
 function renderStats(){
- const now=new Date(),monthKey=today().slice(0,7);
- const month=now.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
- const group=(draw,label)=>{
-  const monthDraws=db.draws.filter(x=>x.draw===draw&&x.date.slice(0,7)===monthKey).slice().sort((a,b)=>a.date.localeCompare(b.date));
-  let evaluated=0,dh=0,th=0,skipped=0;
-  for(const actual of monthDraws){
-   const prior=db.draws.filter(x=>x.draw===draw&&x.date<actual.date).slice().sort((a,b)=>a.date.localeCompare(b.date));
-   if(prior.length<5){skipped++;continue;}
-   const prediction=calc(prior),d=decena(actual.result[1]),t=terminal(actual.result[2]);
-   if(!prediction.decenas.includes(d))dh++;
-   if(!prediction.terminales.includes(t))th++;
-   evaluated++;
-  }
-  if(!evaluated)return '<div class="stat-card"><h3>'+label+'</h3><p class="muted">Aún no hay sorteos suficientes para evaluar este mes.</p>'+(skipped?'<p class="muted">'+skipped+' sorteos iniciales se usan como base.</p>':'')+'</div>';
-  return '<div class="stat-card"><h3>'+label+'</h3><p class="muted">'+evaluated+' sorteos evaluados este mes</p><b>Decenas</b><div class="big good">'+dh+'</div><div class="muted">Aciertos · '+(evaluated-dh)+' fallos</div><p><b>'+(100*dh/evaluated).toFixed(1)+'%</b> de acierto</p><b>Terminales</b><div class="big good">'+th+'</div><div class="muted">Aciertos · '+(evaluated-th)+' fallos</div><p><b>'+(100*th/evaluated).toFixed(1)+'%</b> de acierto</p>'+(skipped?'<p class="muted">'+skipped+' sorteos iniciales se usaron como base.</p>':'')+'</div>';
- };
- $('statistics').innerHTML='<p><b>Estadísticas de '+month+'</b></p><div class="stat-cards">'+group('tarde','FLORIDA TARDE · 1:45 PM')+group('noche','FLORIDA NOCHE · 9:45 PM')+'</div><p class="muted">Aciertos y fallos calculados automáticamente con el método de descarte. Cada sorteo se compara con un pronóstico construido solo con resultados anteriores del mismo horario. Los primeros cinco resultados sirven como base y no se evalúan.</p>';
+ const bt=monthlyMethodTest();
+ if(!bt.n){$('statistics').innerHTML='Todavía no hay suficientes resultados anteriores del horario contrario para evaluar este mes. Se necesitan al menos 10 resultados previos por sorteo.';return;}
+ const pct=(v,n)=>n?(100*v/n).toFixed(1):'0.0';
+ const ranked=bt.rows.slice().sort((a,b)=>Math.min(b.dh/b.n,b.th/b.n)-Math.min(a.dh/a.n,a.th/a.n));
+ const best=ranked[0],current=bt.rows.find(x=>x.name==='Método actual 60/40');
+ const card=x=>'<div class="stat-card"><h3>'+x.name+'</h3><b>Decenas</b><div class="big good">'+x.dh+'</div><div class="muted">Aciertos · '+x.df+' fallos</div><p><b>'+pct(x.dh,x.n)+'%</b></p><b>Terminales</b><div class="big good">'+x.th+'</div><div class="muted">Aciertos · '+x.tf+' fallos</div><p><b>'+pct(x.th,x.n)+'%</b></p></div>';
+ $('statistics').innerHTML='<p><b>Mes evaluado: '+bt.month+'</b> · '+bt.n+' sorteos comprobados</p><h3 style="color:var(--gold)">Mejor equilibrio del mes</h3>'+card(best)+(best.dh>best.df&&best.th>best.tf?'<p class="ok"><b>Superó los fallos en ambas categorías este mes.</b></p>':'<p class="danger"><b>No superó los fallos en ambas categorías este mes.</b></p>')+'<h3 style="color:var(--gold);margin-top:16px">Método actual</h3>'+(current?card(current):'<p class="muted">Sin evaluaciones suficientes.</p>')+'<details style="margin-top:12px"><summary>Comparar todos los métodos</summary><div class="stat-cards" style="margin-top:10px">'+ranked.map(card).join('')+'</div></details><p class="muted" style="margin-top:14px">Prueba cronológica: cada resultado se compara con descartes calculados solo con resultados anteriores del horario contrario. Se requieren 10 resultados previos. Esta comparación es experimental y no garantiza sorteos futuros.</p>';
 }
 renderRecent();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
