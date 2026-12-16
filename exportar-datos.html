@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909"><title>Exportar datos · Descarte Dorado</title>
+<style>
+body{margin:0;padding:18px;background:#090909;color:#f6f1e5;font:16px system-ui;line-height:1.5}
+main{max-width:700px;margin:auto}.panel{background:#171717;border:1px solid #493b20;border-radius:12px;padding:16px;margin:14px 0}
+h2{color:#d8ad45}button,select{font:inherit;padding:12px;border-radius:9px;border:1px solid #d8ad45;background:#17130a;color:#f6f1e5}
+button{background:#d8ad45;color:#111;font-weight:700;margin:8px 0}textarea{width:100%;height:190px;box-sizing:border-box;background:#080808;color:#fff;border:1px solid #66552f;border-radius:8px;padding:10px}
+.muted{color:#b9b1a0;font-size:14px}
+</style></head><body><main>
+<h2>DESCARTE DORADO · EXPORTAR RESULTADOS</h2>
+<p>Esta página lee los resultados guardados por Descarte Dorado en este mismo navegador. No borra ni modifica nada y no envía información a internet.</p>
+<div class="panel"><div id="status">Comprobando los datos guardados…</div></div>
+<div class="panel" id="tools" hidden>
+<p class="muted">Copia cada parte por orden y pégala en esta conversación. No omitas ninguna parte.</p>
+<label for="part">Parte que deseas copiar</label><br><select id="part"></select><br>
+<button id="copy">Copiar esta parte</button><div id="copyStatus" class="muted"></div>
+<textarea id="data" readonly></textarea>
+</div>
+<script>
+(()=>{
+ const status=document.getElementById('status'),tools=document.getElementById('tools'),
+ part=document.getElementById('part'),data=document.getElementById('data'),
+ copyStatus=document.getElementById('copyStatus');
+ try{
+  const raw=localStorage.getItem('ddf-data-v1');
+  if(!raw){status.textContent='No se encontraron datos guardados en este navegador. Abre esta página desde el mismo Chrome donde usas la aplicación.';return;}
+  const db=JSON.parse(raw),draws=Array.isArray(db.draws)?db.draws:[];
+  if(!draws.length){status.textContent='La aplicación tiene una copia guardada, pero no aparecen resultados dentro de ella.';return;}
+  const payload=JSON.stringify({draws});
+  const size=2600,chunks=[];
+  for(let i=0;i<payload.length;i+=size)chunks.push(payload.slice(i,i+size));
+  status.textContent='Encontré '+draws.length+' resultados guardados. Se prepararon '+chunks.length+' partes. La información original permanece intacta.';
+  chunks.forEach((v,i)=>{const o=document.createElement('option');o.value=i;o.textContent='Parte '+(i+1)+' de '+chunks.length;part.appendChild(o)});
+  function show(){data.value=chunks[Number(part.value)||0];copyStatus.textContent='';}
+  part.addEventListener('change',show);show();tools.hidden=false;
+  document.getElementById('copy').addEventListener('click',async()=>{
+   try{await navigator.clipboard.writeText(data.value);copyStatus.textContent='Copiado. Ahora pégalo en el chat.'}
+   catch(e){data.focus();data.select();copyStatus.textContent='Mantén pulsado el texto seleccionado y elige Copiar.'}
+  });
+ }catch(e){status.textContent='No pude leer los datos: '+e.message;}
+})();
+</script></main></body></html>
