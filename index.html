@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909">
+<title>DESCARTE DORADO – FLORIDA</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:dark;--bg:#090909;--panel:#171717;--gold:#d8ad45;--muted:#b9b1a0;--line:#493b20}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f6f1e5;font:16px system-ui,sans-serif}
+header{padding:24px 16px 18px;text-align:center;border-bottom:1px solid var(--line);background:#101010}
+h1{margin:0;color:var(--gold);font-size:23px;letter-spacing:1.5px}header p{margin:7px 0 0;color:var(--muted);font-size:13px}
+nav{display:flex;gap:8px;padding:12px;position:sticky;top:0;background:#090909;z-index:2}
+nav button,.btn{border:1px solid var(--gold);background:#17130a;color:var(--gold);border-radius:10px;padding:12px 10px;font-weight:700;flex:1}
+nav button.active,.btn.primary{background:var(--gold);color:#111}
+main{padding:12px;max-width:720px;margin:auto}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:18px;color:var(--gold);margin:0 0 12px}label{display:block;color:var(--muted);font-size:14px;margin:12px 0 6px}
+input,select,textarea{width:100%;padding:13px;border-radius:9px;border:1px solid #5c4b29;background:#090909;color:#fff;font-size:17px}
+textarea{min-height:110px;resize:vertical}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{cursor:pointer}.result{font-size:17px;line-height:1.8;overflow-wrap:anywhere}.gold{color:var(--gold);font-weight:700}.muted{color:var(--muted);font-size:13px}
+.hidden{display:none}.numbers{font-size:21px;letter-spacing:2px;color:var(--gold);font-weight:800}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line)}
+.notice{color:var(--muted);font-size:13px;line-height:1.5}.danger{color:#f0a56e}.ok{color:#9fd6a3}
+</style>
+</head>
+<body>
+<header><h1>DESCARTE DORADO</h1><p>FLORIDA · Tarde y noche</p></header>
+<nav><button class="active" data-tab="results">Resultados</button><button data-tab="discard">Descartes</button><button data-tab="stats">Estadísticas</button></nav>
+<main>
+<section id="results">
+<div class="panel"><h2>Guardar resultado</h2>
+<div class="row"><div><label for="draw">Horario</label><select id="draw"><option value="tarde">Tarde · 1:30 PM</option><option value="noche">Noche · 9:45 PM</option></select></div><div><label for="date">Fecha</label><input id="date" type="date"></div></div>
+<label for="result">Resultado Pick 3 (tres cifras)</label><input id="result" inputmode="numeric" maxlength="3" placeholder="Ej. 528">
+<button class="btn primary" id="save" style="width:100%;margin-top:14px">Guardar resultado</button>
+<p class="muted">También puedes pegar varios resultados, uno por línea, en el campo de abajo. Formato: fecha, horario y resultado separados por coma.</p>
+<label for="bulk">Pegar lista (opcional)</label><textarea id="bulk" placeholder="2026-12-14,tarde,528&#10;2026-12-14,noche,314"></textarea>
+<button class="btn" id="import" style="width:100%;margin-top:8px">Importar lista</button>
+</div><div class="panel"><h2>Últimos resultados guardados</h2><div id="recent" class="result muted">Todavía no hay resultados.</div></div>
+</section>
+<section id="discard" class="hidden">
+<div class="panel"><h2>Generar descartes</h2>
+<label for="source">Resultado de referencia</label><select id="source"><option value="tarde">Usar tarde 1:30 PM para analizar noche 9:45 PM</option><option value="noche">Usar noche 9:45 PM para analizar tarde del día siguiente</option></select>
+<button class="btn primary" id="generate" style="width:100%;margin-top:14px">Generar 7 decenas y 7 terminales</button>
+<div id="output" class="result" style="margin-top:16px">Guarda resultados para comenzar el análisis.</div></div>
+</section>
+<section id="stats" class="hidden"><div class="panel"><h2>Estadísticas del método</h2><div id="statistics" class="result muted">Aún no hay evaluaciones.</div></div></section>
+<p class="notice">Importante: los sorteos son aleatorios. Los descartes son un análisis estadístico experimental, no predicen resultados ni garantizan aciertos. La aplicación evalúa el método con los resultados guardados en este dispositivo.</p>
+</main>
+<script src="app.js"></script>
+</body></html>
