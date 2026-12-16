@@ -27,7 +27,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 </head>
 <body>
 <header><h1>DESCARTE DORADO</h1><p>FLORIDA · Tarde y noche</p></header>
-<nav><button class="active" data-tab="results">Resultados</button><button data-tab="discard">Descartes</button><button data-tab="stats">Estadísticas</button></nav>
+<nav><button class="active" data-tab="results">Resultados</button><button data-tab="discard">Descartes</button><button data-tab="stats">Estadísticas</button><button data-tab="backtest">Prueba histórica</button></nav>
 <main>
 <section id="results">
 <div class="panel"><h2>Guardar resultado</h2>
@@ -46,6 +46,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 <div id="output" class="result" style="margin-top:16px">Guarda resultados para comenzar el análisis.</div></div>
 </section>
 <section id="stats" class="hidden"><div class="panel"><h2>Estadísticas del método</h2><div id="statistics" class="result muted">Aún no hay evaluaciones.</div></div></section>
+<section id="backtest" class="hidden"><div class="panel"><h2>Prueba histórica</h2><p class="muted">Simula el método usando únicamente resultados anteriores a cada sorteo. La prueba usa los resultados guardados en este teléfono y mantiene Día y Noche separados.</p><label for="backtestDraw">Horario que deseas evaluar</label><select id="backtestDraw"><option value="tarde">Florida Día · 1:30 PM</option><option value="noche">Florida Noche · 9:45 PM</option></select><button class="btn primary" id="runBacktest" style="width:100%;margin-top:14px">Ejecutar prueba histórica</button><div id="backtestOutput" class="result" style="margin-top:16px">Todavía no se ha ejecutado ninguna prueba.</div></div></section>
 <p class="notice">Importante: los sorteos son aleatorios. Los descartes son un análisis estadístico experimental, no predicen resultados ni garantizan aciertos. La aplicación evalúa el método con los resultados guardados en este dispositivo.</p>
 </main>
 <script src="app.js"></script>
