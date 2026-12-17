@@ -106,10 +106,10 @@ function renderStats(){
 }
 renderRecent();
 
-const EXCEL_HISTORY_VERSION='excel-2010-2026-12-16-v1';
+const EXCEL_HISTORY_VERSION='excel-2010-2026-12-16-v2';
 async function installExcelHistory(){
  const status=$('historyStatus');
- if(localStorage.getItem('ddf-history-source')===EXCEL_HISTORY_VERSION){if(status)status.textContent='Historial Excel instalado correctamente: '+db.draws.length.toLocaleString('es-ES')+' resultados.';return;}
+ if(localStorage.getItem('ddf-history-source')===EXCEL_HISTORY_VERSION&&db.draws.length===12165){if(status)status.textContent='Historial Excel instalado correctamente: '+db.draws.length.toLocaleString('es-ES')+' resultados.';return;}
  if(status)status.textContent='Comprobando e instalando el historial completo de Florida…';
  const response=await fetch('./history-data.csv.gz');
  if(!response.ok)throw new Error('No se encontró history-data.csv.gz');
