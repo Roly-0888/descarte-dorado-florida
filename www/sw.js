@@ -1,4 +1,9 @@
-const CACHE='descarte-dorado-v19';
+const CACHE='descarte-dorado-v22';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./app.js','./manifest.json','./history-data.csv.gz','./history-data.csv','./icon.svg','./descarte-dorado-icon-512.png','./descarte-dorado-plantilla-pronostico.png'])));});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('descarte-dorado-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));
+self.addEventListener('fetch',e=>{
+ const req=e.request,url=new URL(req.url);
+ const fresh=req.mode==='navigate'||url.pathname.endsWith('/app.js')||url.pathname.endsWith('/index.html');
+ if(fresh){e.respondWith(fetch(req,{cache:'no-store'}).then(res=>{const copy=res.clone();caches.open(CACHE).then(c=>c.put(req,copy));return res;}).catch(()=>caches.match(req,{ignoreSearch:true})));}
+ else e.respondWith(caches.match(req).then(r=>r||fetch(req)));
+});
