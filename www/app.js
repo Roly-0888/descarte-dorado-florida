@@ -66,7 +66,8 @@ function statsRank(history,kind,mode){
  }else if(mode==='60/40'){
   const recent=vals.slice(-20),rc=Array(10).fill(0);recent.forEach(n=>rc[n]++);
   scores=counts.map((n,i)=>.6*n/history.length+.4*rc[i]/Math.max(1,recent.length));
- }else if(mode==='actual'){const sample=kind==='decenas'?vals.slice(-20):vals;scores=Array(10).fill(0);sample.forEach(n=>scores[n]++);\n }else if(mode==='ausencia'){
+ }else if(mode==='actual'){const sample=kind==='decenas'?vals.slice(-20):vals;scores=Array(10).fill(0);sample.forEach(n=>scores[n]++);
+ }else if(mode==='ausencia'){
   scores=Array(10).fill(0).map((_,i)=>{const at=vals.lastIndexOf(i);return at<0?-vals.length:-(vals.length-1-at);});
  }
  return Array.from({length:10},(_,i)=>i).sort((a,b)=>scores[a]-scores[b]||a-b).slice(0,7);
