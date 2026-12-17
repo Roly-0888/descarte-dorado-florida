@@ -31,10 +31,15 @@ def choose(history, pos, mode, window):
         return sorted(range(10), key=lambda d: (freq[d], d))[:5]
     if mode == "hot":
         return sorted(range(10), key=lambda d: (-freq[d], d))[:5]
-    last_seen = {d: -1 for d in range(10)}
-    for i, item in enumerate(history):
-        last_seen[int(item["result"][pos])] = i
-    return sorted(range(10), key=lambda d: (last_seen[d], d))[:5]
+    # Reverse scan stops once every digit has been seen; equivalent ranking, much faster.
+    age = {}
+    for distance, item in enumerate(reversed(history)):
+        digit = int(item["result"][pos])
+        if digit not in age:
+            age[digit] = distance
+            if len(age) == 10:
+                break
+    return sorted(range(10), key=lambda d: (-age.get(d, len(history)), d))[:5]
 
 def evaluate(target_code):
     source_code = "N" if target_code == "D" else "D"
