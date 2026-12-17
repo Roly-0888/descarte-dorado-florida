@@ -74,7 +74,7 @@ function statsRank(history,kind,mode){
 function monthlyMethodTest(){
  const all=db.draws.filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)&&/^\\d{3}$/.test(x.result)).slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.draw==='tarde'?-1:1));
  if(!all.length)return {month:'',rows:[],n:0};
- const month=all[all.length-1].date.slice(0,7),modes=[['Últimos 5',5],['Últimos 10',10],['Últimos 20',20],['Últimos 30',30],['Últimos 50',50],['Todo el historial','all'],['Método actual 60/40','60/40'],['Mayor ausencia','ausencia']];
+ const month=all[all.length-1].date.slice(0,7),modes=[['Últimos 5',5],['Últimos 10',10],['Últimos 20',20],['Últimos 30',30],['Últimos 50',50],['Todo el historial','all'],['Método actual (20 decenas + todo terminales)','actual'],['Mayor ausencia','ausencia']];
  const rows=modes.map(([name,mode])=>({name,mode,dh:0,df:0,th:0,tf:0,n:0}));
  for(const target of all.filter(x=>x.date.slice(0,7)===month)){
   const source=target.draw==='noche'?'tarde':'noche';
@@ -95,7 +95,7 @@ function renderStats(){
  if(!bt.n){$('statistics').innerHTML='Todavía no hay suficientes resultados anteriores del horario contrario para evaluar este mes. Se necesitan al menos 10 resultados previos por sorteo.';return;}
  const pct=(v,n)=>n?(100*v/n).toFixed(1):'0.0';
  const ranked=bt.rows.slice().sort((a,b)=>Math.min(b.dh/b.n,b.th/b.n)-Math.min(a.dh/a.n,a.th/a.n));
- const best=ranked[0],current=bt.rows.find(x=>x.name==='Método actual 60/40');
+ const best=ranked[0],current=bt.rows.find(x=>x.name==='Método actual (20 decenas + todo terminales)');
  const card=x=>'<div class="stat-card"><h3>'+x.name+'</h3><b>Decenas</b><div class="big good">'+x.dh+'</div><div class="muted">Aciertos · '+x.df+' fallos</div><p><b>'+pct(x.dh,x.n)+'%</b></p><b>Terminales</b><div class="big good">'+x.th+'</div><div class="muted">Aciertos · '+x.tf+' fallos</div><p><b>'+pct(x.th,x.n)+'%</b></p></div>';
  $('statistics').innerHTML='<p><b>Mes evaluado: '+bt.month+'</b> · '+bt.n+' sorteos comprobados</p><h3 style="color:var(--gold)">Mejor equilibrio del mes</h3>'+card(best)+(best.dh>best.df&&best.th>best.tf?'<p class="ok"><b>Superó los fallos en ambas categorías este mes.</b></p>':'<p class="danger"><b>No superó los fallos en ambas categorías este mes.</b></p>')+'<h3 style="color:var(--gold);margin-top:16px">Método actual</h3>'+(current?card(current):'<p class="muted">Sin evaluaciones suficientes.</p>')+'<details style="margin-top:12px"><summary>Comparar todos los métodos</summary><div class="stat-cards" style="margin-top:10px">'+ranked.map(card).join('')+'</div></details><p class="muted" style="margin-top:14px">Prueba cronológica: cada resultado se compara con descartes calculados solo con resultados anteriores del horario contrario. Se requieren 10 resultados previos. Esta comparación es experimental y no garantiza sorteos futuros.</p>';
 }
