@@ -153,7 +153,7 @@ $('runBacktest').onclick=runHistoricalTest;
 
 
 
-$('compareMethods').onclick=()=>{try{compareDiscardMethods();$('backtestOutput').scrollIntoView({behavior:'smooth',block:'nearest'});}catch(error){$('backtestOutput').textContent='No se pudo completar la comparación. Vuelve a cargar la aplicación e inténtalo otra vez.';console.error(error);}};
+$('compareMethods').addEventListener('click',function(){const out=$('backtestOutput');out.textContent='Calculando la comparación con el historial de Florida…';try{compareDiscardMethods();}catch(error){out.textContent='Error al comparar: '+(error&&error.message?error.message:String(error));console.error('Comparación de métodos:',error);}});
 function compareDiscardMethods(){
  const draw=$('backtestDraw').value;
  const history=db.draws.filter(x=>x.draw===draw).slice().sort((a,b)=>a.date.localeCompare(b.date));
