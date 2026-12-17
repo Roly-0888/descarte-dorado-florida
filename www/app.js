@@ -45,18 +45,31 @@ function renderRecent(){const a=[...db.draws].reverse().slice(0,12);$('recent').
 function decena(n){return Number(n);}function terminal(n){return Number(n)%10;}
 function rangeLabel(n){return String(n*10).padStart(2,'0')+' al '+String(n*10+9).padStart(2,'0');}
 function calc(history,targetDraw){
- // Método experimental de prueba durante siete días:
- // Tarde: todo el historial para decenas y últimos 5 para terminales.
- // Noche: últimos 100 para decenas y todo el historial para terminales.
- const dWindow=targetDraw==='tarde'?history:history.slice(-100);
- const tWindow=targetDraw==='tarde'?history.slice(-5):history;
- const count=(items,pos)=>{const c=Array(10).fill(0);items.forEach(x=>c[Number(x.result[pos])]++);return c;};
- const dc=count(dWindow,1),tc=count(tWindow,2);
- const rank=c=>Array.from({length:10},(_,i)=>i).sort((a,b)=>c[a]-c[b]||a-b).slice(0,7);
- const survivors=c=>Array.from({length:10},(_,i)=>i).sort((a,b)=>c[b]-c[a]||a-b).slice(0,3);
- return {decenas:rank(dc),terminales:rank(tc),survivorsD:survivors(dc),survivorsT:survivors(tc),count:history.length,method:targetDraw==='tarde'?'Tarde: todo decenas + últimos 5 terminales':'Noche: últimos 100 decenas + todo terminales'};
+ const methods={
+  tarde:{decenas:[2,3,5,6,7],terminales:[0,1,3,6,7]},
+  noche:{decenas:[2,3,5,6,7],terminales:[0,1,2,3,7]}
+ };
+ const selected=methods[targetDraw]||methods.tarde;
+ const survivorsD=Array.from({length:10},(_,i)=>i).filter(i=>!selected.decenas.includes(i));
+ const survivorsT=Array.from({length:10},(_,i)=>i).filter(i=>!selected.terminales.includes(i));
+ return {decenas:selected.decenas.slice(),terminales:selected.terminales.slice(),survivorsD,survivorsT,count:history.length,method:targetDraw==='tarde'?'Método fijo Florida Día':'Método fijo Florida Noche'};
 }
-$('generate').onclick=()=>{const src=$('source').value;const history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('output').textContent='Necesitamos al menos 5 resultados históricos de ese horario para generar un análisis inicial. Guarda o importa resultados.';return;}const targetDraw=src==='tarde'?'noche':'tarde';const c=calc(history,targetDraw);const target=src==='tarde'?'Noche · 9:45 PM':'Tarde · 1:30 PM del día siguiente';const id=Date.now();db.evaluations.push({id,source:src,target,decenas:c.decenas,terminales:c.terminales,historyCount:c.count,method:c.method,status:'pendiente'});saveDB();$('output').innerHTML='<div>Próximo horario: <b>'+target+'</b></div><p>Decenas descartadas</p><div class="numbers">'+c.decenas.map(rangeLabel).join(' · ')+'</div><p>Terminales descartados</p><div class="numbers">'+c.terminales.join(' · ')+'</div><p class="muted">Método de prueba: '+c.method+'. Base analizada: '+c.count+' resultados.</p><label>Al conocer el próximo resultado, introdúcelo para evaluar el descarte</label><input id="evalResult" inputmode="numeric" maxlength="3" placeholder="Resultado Pick 3"><button class="btn primary" style="width:100%;margin-top:8px" id="check">Evaluar descarte</button>'; $('check').onclick=()=>evaluate(id,$('evalResult').value);};
+$('generate').onclick=()=>{
+ const src=$('source').value;
+ const history=db.draws.filter(x=>x.draw===src);
+ if(history.length<5){$('output').textContent='Necesitamos al menos 5 resultados históricos de ese horario para generar un análisis inicial. Guarda o importa resultados.';return;}
+ const targetDraw=src==='tarde'?'noche':'tarde';
+ const c=calc(history,targetDraw);
+ const discardD=c.decenas.slice(0,5);
+ const discardT=c.terminales.slice(0,5);
+ if(discardD.length!==5||discardT.length!==5){$('output').textContent='Error interno: el método no devolvió exactamente cinco decenas y cinco terminales. No se guardó el pronóstico.';return;}
+ const target=src==='tarde'?'Noche · 9:45 PM':'Tarde · 1:30 PM del día siguiente';
+ const id=Date.now();
+ db.evaluations.push({id,source:src,target,decenas:discardD,terminales:discardT,historyCount:c.count,method:c.method,status:'pendiente'});
+ saveDB();
+ $('output').innerHTML='<div>Próximo horario: <b>'+target+'</b></div><p>Decenas descartadas (5)</p><div class="numbers">'+discardD.map(rangeLabel).join(' · ')+'</div><p>Terminales descartados (5)</p><div class="numbers">'+discardT.join(' · ')+'</div><p class="muted">Método de prueba: '+c.method+'. Base analizada: '+c.count+' resultados.</p><label>Al conocer el próximo resultado, introdúcelo para evaluar el descarte</label><input id="evalResult" inputmode="numeric" maxlength="3" placeholder="Resultado Pick 3"><button class="btn primary" style="width:100%;margin-top:8px" id="check">Evaluar descarte</button>';
+ $('check').onclick=()=>evaluate(id,$('evalResult').value);
+};
 function evaluate(id,r){if(!/^\d{3}$/.test(r)){alert('Escribe las tres cifras del resultado.');return;}const e=db.evaluations.find(x=>x.id===id);if(!e||e.status!=='pendiente'){alert('Esta evaluación ya fue completada.');return;}const d=decena(r[1]),t=terminal(r[2]);e.result=r;e.actualDecena=d;e.actualTerminal=t;e.decenaHit=!e.decenas.includes(d);e.terminalHit=!e.terminales.includes(t);e.status='evaluada';addDraw(today(),e.target.startsWith('Noche')?'noche':'tarde',r);saveDB();$('output').innerHTML='<p>Resultado: <b class="gold">'+r+'</b></p><p>Decena '+d+': '+(e.decenaHit?'<span class="ok">descarte acertado</span>':'<span class="danger">apareció en los descartes</span>')+'</p><p>Terminal '+t+': '+(e.terminalHit?'<span class="ok">descarte acertado</span>':'<span class="danger">apareció en los descartes</span>')+'</p>';renderRecent();renderStats();}
 function statsRank(history,kind,mode){
  const vals=history.map(x=>kind==='decenas'?Number(x.result[1]):Number(x.result[2]));
@@ -71,14 +84,14 @@ function statsRank(history,kind,mode){
  }else if(mode==='ausencia'){
   scores=Array(10).fill(0).map((_,i)=>{const at=vals.lastIndexOf(i);return at<0?-vals.length:-(vals.length-1-at);});
  }
- return Array.from({length:10},(_,i)=>i).sort((a,b)=>scores[a]-scores[b]||a-b).slice(0,7);
+ return Array.from({length:10},(_,i)=>i).sort((a,b)=>scores[a]-scores[b]||a-b).slice(0,5);
 }
 function monthlyMethodTest(){
  const all=db.draws.filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)&&/^\\d{3}$/.test(x.result)).slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.draw==='tarde'?-1:1));
  if(!all.length)return {month:'',rows:[],n:0};
- const month=all[all.length-1].date.slice(0,7),modes=[['Últimos 5',5],['Últimos 10',10],['Últimos 20',20],['Últimos 30',30],['Últimos 50',50],['Todo el historial','all'],['Método actual (20 decenas + todo terminales)','actual'],['Mayor ausencia','ausencia']];
+ const month=all[all.length-1].date.slice(0,5),modes=[['Últimos 5',5],['Últimos 10',10],['Últimos 20',20],['Últimos 30',30],['Últimos 50',50],['Todo el historial','all'],['Método actual (20 decenas + todo terminales)','actual'],['Mayor ausencia','ausencia']];
  const rows=modes.map(([name,mode])=>({name,mode,dh:0,df:0,th:0,tf:0,n:0}));
- for(const target of all.filter(x=>x.date.slice(0,7)===month)){
+ for(const target of all.filter(x=>x.date.slice(0,5)===month)){
   const source=target.draw==='noche'?'tarde':'noche';
   const prior=all.filter(x=>x.draw===source&&(x.date<target.date||(x.date===target.date&&source==='tarde'&&target.draw==='noche')));
   if(prior.length<10)continue;
@@ -197,7 +210,7 @@ function compareDiscardMethods(){
  const rank7=(arr,pos)=>{
   const counts=Array(10).fill(0);
   arr.forEach(x=>counts[Number(x.result[pos])]++);
-  return Array.from({length:10},(_,i)=>i).sort((x,y)=>counts[x]-counts[y]||x-y).slice(0,7);
+  return Array.from({length:10},(_,i)=>i).sort((x,y)=>counts[x]-counts[y]||x-y).slice(0,5);
  };
  for(let i=warmup;i<history.length;i++){
   const prior=history.slice(0,i),actual=history[i],d=Number(actual.result[1]),t=Number(actual.result[2]);
