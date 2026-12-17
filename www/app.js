@@ -170,6 +170,13 @@ function compareDiscardMethods(){
   {name:'Método actual (20 decenas + todo terminales)',dWindow:20,tWindow:'all'},
   {name:'Nueva combinación (todo decenas + últimos 5 terminales)',dWindow:'all',tWindow:5}
  ];
+ // Configuración candidata específica para el horario seleccionado.
+ // Tarde: todo el historial de decenas + últimos 5 terminales.
+ // Noche: últimos 100 de decenas + todo el historial de terminales.
+ const candidate=draw==='tarde'
+  ? {name:'Candidata Tarde (todo decenas + últimos 5 terminales)',dWindow:'all',tWindow:5}
+  : {name:'Candidata Noche (últimos 100 decenas + todo terminales)',dWindow:100,tWindow:'all'};
+ methods.push(candidate);
  const results=methods.map(m=>({...m,dh:0,th:0,n:0}));
  const rank7=(arr,pos)=>{
   const counts=Array(10).fill(0);
