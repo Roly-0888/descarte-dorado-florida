@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - "tools/backtest_5x5.py"
+      - "tools/ml_backtest_5x5.py"
       - "www/history-data.csv.gz"
       - ".github/workflows/backtest-5x5.yml"
 permissions:
@@ -15,5 +16,9 @@ jobs:
     steps:
       - name: Descargar historial y código de prueba
         uses: actions/checkout@v4
-      - name: Ejecutar comparación cronológica 3x3 frente a 5x5
+      - name: Ejecutar comparación estadística
         run: python3 tools/backtest_5x5.py
+      - name: Instalar bibliotecas de aprendizaje automático
+        run: python3 -m pip install --disable-pip-version-check numpy scikit-learn
+      - name: Ejecutar modelos de aprendizaje automático con holdout bloqueado
+        run: python3 tools/ml_backtest_5x5.py
