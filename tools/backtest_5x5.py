@@ -14,16 +14,33 @@ by_draw = {"D": [], "N": []}
 for r in rows:
     by_draw[r["draw"]].append(r)
 
-def five_least_frequent(history, position):
-    freq = Counter(int(x["result"][position]) for x in history)
-    return sorted(range(10), key=lambda d: (freq[d], d))[:5]
+METHODS = [
+    ("frio_5", "cold", 5), ("caliente_5", "hot", 5),
+    ("frio_10", "cold", 10), ("caliente_10", "hot", 10),
+    ("frio_20", "cold", 20), ("caliente_20", "hot", 20),
+    ("frio_50", "cold", 50), ("caliente_50", "hot", 50),
+    ("frio_100", "cold", 100), ("caliente_100", "hot", 100),
+    ("frio_total", "cold", 0), ("caliente_total", "hot", 0),
+    ("atrasados", "overdue", 0),
+]
+
+def choose(history, pos, mode, window):
+    data = history[-window:] if window else history
+    freq = Counter(int(x["result"][pos]) for x in data)
+    if mode == "cold":
+        return sorted(range(10), key=lambda d: (freq[d], d))[:5]
+    if mode == "hot":
+        return sorted(range(10), key=lambda d: (-freq[d], d))[:5]
+    last_seen = {d: -1 for d in range(10)}
+    for i, item in enumerate(history):
+        last_seen[int(item["result"][pos])] = i
+    return sorted(range(10), key=lambda d: (last_seen[d], d))[:5]
 
 def evaluate(target_code):
     source_code = "N" if target_code == "D" else "D"
     targets, source = by_draw[target_code], by_draw[source_code]
     source_before, source_idx = [], 0
-    out = {"n": 0, "decena_hit": 0, "decena_fail": 0,
-           "terminal_hit": 0, "terminal_fail": 0}
+    results = {name: {"n": 0, "hit": 0, "fail": 0} for name,_,_ in METHODS}
     for target in targets:
         while source_idx < len(source):
             s = source[source_idx]
@@ -35,35 +52,30 @@ def evaluate(target_code):
             source_idx += 1
         if len(source_before) < 100:
             continue
-        if target_code == "D":
-            d_window, t_window = source_before, source_before[-5:]
-        else:
-            d_window, t_window = source_before[-100:], source_before
-        discarded_d = five_least_frequent(d_window, 1)
-        discarded_t = five_least_frequent(t_window, 2)
-        actual_d, actual_t = int(target["result"][1]), int(target["result"][2])
-        out["n"] += 1
-        if actual_d in discarded_d: out["decena_hit"] += 1
-        else: out["decena_fail"] += 1
-        if actual_t in discarded_t: out["terminal_hit"] += 1
-        else: out["terminal_fail"] += 1
-    for key in ("decena", "terminal"):
-        out[key + "_hit_pct"] = round(100 * out[key + "_hit"] / out["n"], 3)
-        out[key + "_fail_pct"] = round(100 * out[key + "_fail"] / out["n"], 3)
-    return out
+        for pos, key in ((1, "decena"), (2, "terminal")):
+            actual = int(target["result"][pos])
+            for name, mode, window in METHODS:
+                picked = choose(source_before, pos, mode, window)
+                bucket = results[name].setdefault(key, {"hit":0,"fail":0})
+                bucket["hit" if actual in picked else "fail"] += 1
+        for name,_,_ in METHODS:
+            results[name]["n"] += 1
+    for item in results.values():
+        for key in ("decena","terminal"):
+            h = item[key]["hit"]; f = item[key]["fail"]; n = item["n"]
+            item[key]["hit_pct"] = round(100*h/n,3)
+            item[key]["fail_pct"] = round(100*f/n,3)
+    return results
 
-summary = {"history_records": len(rows),
-           "day_target": evaluate("D"),
-           "night_target": evaluate("N")}
-summary["combined"] = {
-    "n": summary["day_target"]["n"] + summary["night_target"]["n"],
-    "decena_hit": summary["day_target"]["decena_hit"] + summary["night_target"]["decena_hit"],
-    "decena_fail": summary["day_target"]["decena_fail"] + summary["night_target"]["decena_fail"],
-    "terminal_hit": summary["day_target"]["terminal_hit"] + summary["night_target"]["terminal_hit"],
-    "terminal_fail": summary["day_target"]["terminal_fail"] + summary["night_target"]["terminal_fail"]
-}
-for key in ("decena", "terminal"):
-    h, f, n = summary["combined"][key + "_hit"], summary["combined"][key + "_fail"], summary["combined"]["n"]
-    summary["combined"][key + "_hit_pct"] = round(100*h/n, 3)
-    summary["combined"][key + "_fail_pct"] = round(100*f/n, 3)
-print(json.dumps(summary, ensure_ascii=False, indent=2))
+day = evaluate("D")
+night = evaluate("N")
+combined = {}
+for name,_,_ in METHODS:
+    n = day[name]["n"] + night[name]["n"]
+    combined[name] = {"n":n}
+    for key in ("decena","terminal"):
+        h = day[name][key]["hit"] + night[name][key]["hit"]
+        f = day[name][key]["fail"] + night[name][key]["fail"]
+        combined[name][key] = {"hit":h,"fail":f,
+            "hit_pct":round(100*h/n,3),"fail_pct":round(100*f/n,3)}
+print(json.dumps({"history_records":len(rows),"day":day,"night":night,"combined":combined},ensure_ascii=False,indent=2))
