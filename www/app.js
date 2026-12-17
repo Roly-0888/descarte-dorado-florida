@@ -104,7 +104,9 @@ renderRecent();
 
 const EXCEL_HISTORY_VERSION='excel-2010-2026-12-16-v1';
 async function installExcelHistory(){
- if(localStorage.getItem('ddf-history-source')===EXCEL_HISTORY_VERSION)return;
+ const status=$('historyStatus');
+ if(localStorage.getItem('ddf-history-source')===EXCEL_HISTORY_VERSION){if(status)status.textContent='Historial Excel instalado correctamente: '+db.draws.length.toLocaleString('es-ES')+' resultados.';return;}
+ if(status)status.textContent='Comprobando e instalando el historial completo de Florida…';
  const response=await fetch('./history-data.csv.gz');
  if(!response.ok)throw new Error('No se encontró history-data.csv.gz');
  if(!('DecompressionStream' in window))throw new Error('Este navegador no permite importar el historial comprimido.');
@@ -123,11 +125,13 @@ async function installExcelHistory(){
  saveDB();
  localStorage.setItem('ddf-history-source',EXCEL_HISTORY_VERSION);
  renderRecent();renderStats();
- $('output').textContent='Historial Excel instalado: 12.163 resultados originales más los dos resultados del 16 de diciembre. La base anterior fue sustituida.';
+ const message='Historial Excel instalado: 12.163 resultados originales más los dos resultados del 16 de diciembre. La base anterior fue sustituida.';
+ if(status)status.textContent=message;
+ $('output').textContent=message;
  $('forecastOutput').textContent='Historial actualizado. Ya puedes generar un pronóstico.';
  $('backtestOutput').textContent='Historial Excel instalado. Ejecuta la prueba histórica.';
 }
-installExcelHistory().catch(err=>{console.error('No se pudo instalar el historial Excel:',err);});
+installExcelHistory().catch(err=>{console.error('No se pudo instalar el historial Excel:',err);const msg='No se pudo instalar el historial Excel: '+(err&&err.message?err.message:String(err));const status=$('historyStatus');if(status)status.textContent=msg;$('output').textContent=msg;});
 window.addEventListener('online',()=>installExcelHistory().catch(()=>{}));
 
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
