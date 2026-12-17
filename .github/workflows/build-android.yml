@@ -33,6 +33,12 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Prepare full Excel history for Android and web
+        run: |
+          gzip -dc www/history-data.csv.gz > www/history-data.csv
+          test "$(wc -l < www/history-data.csv)" -eq 12165
+          echo "Excel history ready: $(wc -l < www/history-data.csv) results"
+
       - name: Copy offline app into Android project
         run: npx cap sync android
 
