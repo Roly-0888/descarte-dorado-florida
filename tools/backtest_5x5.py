@@ -79,3 +79,5 @@ for name,_,_ in METHODS:
         combined[name][key] = {"hit":h,"fail":f,
             "hit_pct":round(100*h/n,3),"fail_pct":round(100*f/n,3)}
 print(json.dumps({"history_records":len(rows),"day":day,"night":night,"combined":combined},ensure_ascii=False,indent=2))
+
+# Trigger a fresh reproducible backtest of the five-digit discard methods.
