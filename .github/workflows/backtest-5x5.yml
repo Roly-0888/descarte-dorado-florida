@@ -6,6 +6,7 @@ on:
     paths:
       - "tools/backtest_5x5.py"
       - "tools/ml_backtest_5x5.py"
+      - "tools/cross_draw_backtest_5x5.py"
       - "www/history-data.csv.gz"
       - ".github/workflows/backtest-5x5.yml"
 permissions:
@@ -22,3 +23,5 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check numpy scikit-learn
       - name: Ejecutar modelos de aprendizaje automático con holdout bloqueado
         run: python3 tools/ml_backtest_5x5.py
+      - name: Investigar relación entre sorteos opuestos
+        run: python3 tools/cross_draw_backtest_5x5.py
