@@ -152,6 +152,45 @@ function runHistoricalTest(){
 $('runBacktest').onclick=runHistoricalTest;
 
 
+
+$('compareMethods').onclick=compareDiscardMethods;
+function compareDiscardMethods(){
+ const draw=$('backtestDraw').value;
+ const history=db.draws.filter(x=>x.draw===draw).slice().sort((a,b)=>a.date.localeCompare(b.date));
+ const warmup=100;
+ if(history.length<=warmup){$('backtestOutput').innerHTML='Se necesitan más de 100 resultados de este horario para comparar todos los métodos en las mismas condiciones.';return;}
+ const methods=[
+  {name:'Últimos 5',window:5},
+  {name:'Últimos 10',window:10},
+  {name:'Últimos 20',window:20},
+  {name:'Últimos 30',window:30},
+  {name:'Últimos 50',window:50},
+  {name:'Últimos 100',window:100},
+  {name:'Todo el historial',window:'all'},
+  {name:'Método actual (20 decenas + todo terminales)',window:'hybrid'}
+ ];
+ const results=methods.map(m=>({...m,dh:0,th:0,n:0}));
+ const rank7=(arr,pos)=>{
+  const counts=Array(10).fill(0);
+  arr.forEach(x=>counts[Number(x.result[pos])]++);
+  return Array.from({length:10},(_,i)=>i).sort((x,y)=>counts[x]-counts[y]||x-y).slice(0,7);
+ };
+ for(let i=warmup;i<history.length;i++){
+  const prior=history.slice(0,i),actual=history[i],d=Number(actual.result[1]),t=Number(actual.result[2]);
+  for(const m of results){
+   const dhist=m.window==='all'||m.window==='hybrid'?prior:prior.slice(-m.window);
+   const thist=m.window==='hybrid'?prior:dhist;
+   if(!rank7(dhist,1).includes(d))m.dh++;
+   if(!rank7(thist,2).includes(t))m.th++;
+   m.n++;
+  }
+ }
+ const pct=(v,n)=>(100*v/n).toFixed(2);
+ const label=draw==='tarde'?'TARDE · 1:30 PM':'NOCHE · 9:45 PM';
+ const rows=results.map(m=>'<tr><td>'+m.name+'</td><td><b>'+pct(m.dh,m.n)+'%</b><br><small>'+m.dh+' aciertos / '+(m.n-m.dh)+' fallos</small></td><td><b>'+pct(m.th,m.n)+'%</b><br><small>'+m.th+' aciertos / '+(m.n-m.th)+' fallos</small></td></tr>').join('');
+ $('backtestOutput').innerHTML='<p><b>COMPARACIÓN DE MÉTODOS · FLORIDA '+label+'</b></p><p>Prueba común: '+results[0].n.toLocaleString('es-ES')+' sorteos evaluados después de los primeros 100 resultados. Cada método usa solo datos anteriores a cada sorteo.</p><div style="overflow-x:auto"><table><thead><tr><th>Método</th><th>Decenas</th><th>Terminales</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="muted">Referencia aleatoria: aproximadamente 30% de acierto en cada categoría. Los métodos se comparan sobre exactamente los mismos sorteos. Un resultado ligeramente superior al 30% no demuestra por sí solo una ventaja real ni garantiza resultados futuros.</p>';
+}
+
 // PRONOSTICO FLORIDA: combina 3 decenas supervivientes x 3 terminales supervivientes.
 const PHOTO_LEFT='ddf-photo-left',PHOTO_RIGHT='ddf-photo-right';
 let currentForecast=null;
