@@ -74,7 +74,7 @@ function statsRank(history,kind,mode){
 function monthlyMethodTest(){
  const all=db.draws.filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)&&/^\\d{3}$/.test(x.result)).slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.draw==='tarde'?-1:1));
  if(!all.length)return {month:'',rows:[],n:0};
- const month=all[all.length-1].date.slice(0,7),modes=[['Últimos 5',5],['Últimos 10',10],['Últimos 20',20],['Últimos 30',30],['Últimos 50',50],['Todo el historial','all'],['Método fijo autorizado (5 + 5)','actual'],['Mayor ausencia','ausencia']];
+ const month=all[all.length-1].date.slice(0,7),modes=[['Últimos 5',5],['Últimos 10',10],['Últimos 20',20],['Últimos 30',30],['Últimos 50',50],['Todo el historial','all'],['Frecuencia: últimos 20 decenas + todo terminales','actual'],['Mayor ausencia','ausencia']];
  const rows=modes.map(([name,mode])=>({name,mode,dh:0,df:0,th:0,tf:0,n:0}));
  for(const target of all.filter(x=>x.date.slice(0,7)===month)){
   const source=target.draw==='noche'?'tarde':'noche';
@@ -160,47 +160,16 @@ function compareDiscardMethods(){
  const draw=$('backtestDraw').value;
  const history=db.draws.filter(x=>x.draw===draw).slice().sort((a,b)=>a.date.localeCompare(b.date));
  const warmup=100;
- if(history.length<=warmup){$('backtestOutput').innerHTML='Se necesitan más de 100 resultados de este horario para comparar todos los métodos en las mismas condiciones.';return;}
- const methods=[
-  {name:'Últimos 5',dWindow:5,tWindow:5},
-  {name:'Últimos 10',dWindow:10,tWindow:10},
-  {name:'Últimos 20',dWindow:20,tWindow:20},
-  {name:'Últimos 30',dWindow:30,tWindow:30},
-  {name:'Últimos 50',dWindow:50,tWindow:50},
-  {name:'Últimos 100',dWindow:100,tWindow:100},
-  {name:'Todo el historial',dWindow:'all',tWindow:'all'},
-  {name:'Método fijo autorizado (5 + 5)',dWindow:20,tWindow:'all'},
-  {name:'Nueva combinación (todo decenas + últimos 5 terminales)',dWindow:'all',tWindow:5}
- ];
- // Configuración candidata específica para el horario seleccionado.
- // Tarde: todo el historial de decenas + últimos 5 terminales.
- // Noche: últimos 100 de decenas + todo el historial de terminales.
- const candidate=draw==='tarde'
-  ? {name:'Método fijo autorizado Tarde (5 + 5)',dWindow:'all',tWindow:5}
-  : {name:'Método fijo autorizado Noche (5 + 5)',dWindow:100,tWindow:'all'};
- methods.push(candidate);
+ if(history.length<=warmup){$('backtestOutput').innerHTML='Se necesitan más de 100 resultados de este horario para comparar los métodos en las mismas condiciones.';return;}
+ const methods=[{name:'Método fijo autorizado 5x5',fixed:true},{name:'Frecuencia últimos 5',dWindow:5,tWindow:5},{name:'Frecuencia últimos 20',dWindow:20,tWindow:20},{name:'Frecuencia últimos 50',dWindow:50,tWindow:50},{name:'Frecuencia últimos 100',dWindow:100,tWindow:100},{name:'Frecuencia todo el historial',dWindow:'all',tWindow:'all'}];
+ const fixed={tarde:{decenas:[2,3,5,6,7],terminales:[0,1,3,6,7]},noche:{decenas:[2,3,5,6,7],terminales:[0,1,2,3,7]}};
  const results=methods.map(m=>({...m,dh:0,th:0,n:0}));
- const rank7=(arr,pos)=>{
-  const counts=Array(10).fill(0);
-  arr.forEach(x=>counts[Number(x.result[pos])]++);
-  return Array.from({length:10},(_,i)=>i).sort((x,y)=>counts[x]-counts[y]||x-y).slice(0,5);
- };
- for(let i=warmup;i<history.length;i++){
-  const prior=history.slice(0,i),actual=history[i],d=Number(actual.result[1]),t=Number(actual.result[2]);
-  for(const m of results){
-   const dhist=m.dWindow==='all'?prior:prior.slice(-m.dWindow);
-   const thist=m.tWindow==='all'?prior:prior.slice(-m.tWindow);
-   if(!rank7(dhist,1).includes(d))m.dh++;
-   if(!rank7(thist,2).includes(t))m.th++;
-   m.n++;
-  }
- }
- const pct=(v,n)=>(100*v/n).toFixed(2);
- const label=draw==='tarde'?'TARDE · 1:30 PM':'NOCHE · 9:45 PM';
+ const rank5=(arr,pos)=>{const counts=Array(10).fill(0);arr.forEach(x=>counts[Number(x.result[pos])]++);return Array.from({length:10},(_,i)=>i).sort((x,y)=>counts[x]-counts[y]||x-y).slice(0,5);};
+ for(let i=warmup;i<history.length;i++){const prior=history.slice(0,i),actual=history[i],d=Number(actual.result[1]),t=Number(actual.result[2]);for(const m of results){const dset=m.fixed?fixed[draw].decenas:rank5(m.dWindow==='all'?prior:prior.slice(-m.dWindow),1);const tset=m.fixed?fixed[draw].terminales:rank5(m.tWindow==='all'?prior:prior.slice(-m.tWindow),2);if(!dset.includes(d))m.dh++;if(!tset.includes(t))m.th++;m.n++;}}
+ const pct=(v,n)=>(100*v/n).toFixed(2),label=draw==='tarde'?'TARDE · 1:30 PM':'NOCHE · 9:45 PM';
  const rows=results.map(m=>'<tr><td>'+m.name+'</td><td><b>'+pct(m.dh,m.n)+'%</b><br><small>'+m.dh+' aciertos / '+(m.n-m.dh)+' fallos</small></td><td><b>'+pct(m.th,m.n)+'%</b><br><small>'+m.th+' aciertos / '+(m.n-m.th)+' fallos</small></td></tr>').join('');
- $('backtestOutput').innerHTML='<p><b>COMPARACIÓN DE MÉTODOS · FLORIDA '+label+'</b></p><p>Prueba común: '+results[0].n.toLocaleString('es-ES')+' sorteos evaluados después de los primeros 100 resultados. Cada método usa solo datos anteriores a cada sorteo.</p><div style="overflow-x:auto"><table><thead><tr><th>Método</th><th>Decenas</th><th>Terminales</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="muted">Referencia aleatoria: 50% de acierto en cada categoría al descartar cinco de diez cifras. Los métodos se comparan sobre exactamente los mismos sorteos. La nueva combinación se mantiene en prueba hasta revisar sus resultados; una diferencia pequeña no demuestra ventaja real ni garantiza resultados futuros.</p>';
+ $('backtestOutput').innerHTML='<p><b>COMPARACIÓN DE MÉTODOS · FLORIDA '+label+'</b></p><p>Prueba común: '+results[0].n.toLocaleString('es-ES')+' sorteos evaluados después de los primeros 100 resultados. Cada método usa solo datos anteriores a cada sorteo.</p><div style="overflow-x:auto"><table><thead><tr><th>Método</th><th>Decenas</th><th>Terminales</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="muted">Referencia aleatoria: 50% de acierto en cada categoría al descartar cinco de diez cifras. El método fijo utiliza exactamente las selecciones autorizadas para Día o Noche. Las comparaciones son retrospectivas y no garantizan resultados futuros.</p>';
 }
-
 // PRONÓSTICO FLORIDA: combina 5 decenas supervivientes x 5 terminales supervivientes.
 const PHOTO_LEFT='ddf-photo-left',PHOTO_RIGHT='ddf-photo-right';
 let currentForecast=null;
