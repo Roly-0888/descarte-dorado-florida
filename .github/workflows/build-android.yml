@@ -40,7 +40,10 @@ jobs:
           echo "Excel history ready: $(wc -l < www/history-data.csv) results"
 
       - name: Copy offline app into Android project
-        run: npx cap sync android
+        run: |
+          npx cap sync android
+          # Android must package the expanded CSV only; including both the CSV and its gzip copy creates duplicate assets.
+          rm -f android/app/src/main/assets/public/history-data.csv.gz
 
       - name: Apply the selected PNG as Android launcher icon
         run: |
