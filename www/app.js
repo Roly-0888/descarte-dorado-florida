@@ -45,30 +45,17 @@ function renderRecent(){const a=[...db.draws].reverse().slice(0,12);$('recent').
 function decena(n){return Number(n);}function terminal(n){return Number(n)%10;}
 function rangeLabel(n){return String(n*10).padStart(2,'0')+' al '+String(n*10+9).padStart(2,'0');}
 function calc(history){
- // Normaliza ambas ventanas a proporciones antes de aplicar 60/40.
- // Así la ventana histórica y la de los últimos 20 sorteos pesan según
- // el porcentaje acordado, no según el tamaño desigual de sus muestras.
- const ds=Array(10).fill(0),ts=Array(10).fill(0);
- history.forEach(x=>{ds[decena(x.result[1])]++;ts[terminal(x.result[2])]++;});
- const recent=history.slice(-20),rd=Array(10).fill(0),rt=Array(10).fill(0);
- recent.forEach(x=>{rd[decena(x.result[1])]++;rt[terminal(x.result[2])]++;});
- const score=(all,recentCount,total,recentTotal)=>0.6*(all/total)+0.4*(recentCount/recentTotal);
- const rank=(all,rec,total,recentTotal)=>Array.from({length:10},(_,i)=>i)
-  .sort((a,b)=>score(all[a],rec[a],total,recentTotal)-score(all[b],rec[b],total,recentTotal)||a-b)
-  .slice(0,7);
- const rankedD=Array.from({length:10},(_,i)=>({n:i,s:score(ds[i],rd[i],history.length,recent.length)}))
-  .sort((a,b)=>b.s-a.s||a.n-b.n);
- const rankedT=Array.from({length:10},(_,i)=>({n:i,s:score(ts[i],rt[i],history.length,recent.length)}))
-  .sort((a,b)=>b.s-a.s||a.n-b.n);
- return {
-  decenas:rank(ds,rd,history.length,recent.length),
-  terminales:rank(ts,rt,history.length,recent.length),
-  survivorsD:rankedD.slice(0,3).map(x=>x.n),
-  survivorsT:rankedT.slice(0,3).map(x=>x.n),
-  count:history.length
- };
+ // Método experimental seleccionado en la comparación retrospectiva:
+ // decenas: frecuencia de los últimos 20 sorteos del mismo horario;
+ // terminales: frecuencia de todo el historial disponible.
+ const recent=history.slice(-20);
+ const count=(items,pos)=>{const c=Array(10).fill(0);items.forEach(x=>c[Number(x.result[pos])]++);return c;};
+ const dc=count(recent,1),tc=count(history,2);
+ const rank=c=>Array.from({length:10},(_,i)=>i).sort((a,b)=>c[a]-c[b]||a-b).slice(0,7);
+ const survivors=c=>Array.from({length:10},(_,i)=>i).sort((a,b)=>c[b]-c[a]||a-b).slice(0,3);
+ return {decenas:rank(dc),terminales:rank(tc),survivorsD:survivors(dc),survivorsT:survivors(tc),count:history.length};
 }
-$('generate').onclick=()=>{const src=$('source').value;const history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('output').textContent='Necesitamos al menos 5 resultados históricos de ese horario para generar un análisis inicial. Guarda o importa resultados.';return;}const c=calc(history);const target=src==='tarde'?'Noche · 9:45 PM':'Tarde · 1:45 PM del día siguiente';const id=Date.now();db.evaluations.push({id,source:src,target,decenas:c.decenas,terminales:c.terminales,historyCount:c.count,status:'pendiente'});saveDB();$('output').innerHTML='<div>Próximo horario: <b>'+target+'</b></div><p>Decenas descartadas</p><div class="numbers">'+c.decenas.map(rangeLabel).join(' · ')+'</div><p>Terminales descartados</p><div class="numbers">'+c.terminales.join(' · ')+'</div><p class="muted">Base analizada: '+c.count+' resultados. Los dígitos se ordenan por menor frecuencia histórica y reciente combinada (60% histórica, 40% últimos 20).</p><label>Al conocer el próximo resultado, introdúcelo para evaluar el descarte</label><input id="evalResult" inputmode="numeric" maxlength="3" placeholder="Resultado Pick 3"><button class="btn primary" style="width:100%;margin-top:8px" id="check">Evaluar descarte</button>'; $('check').onclick=()=>evaluate(id,$('evalResult').value);};
+$('generate').onclick=()=>{const src=$('source').value;const history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('output').textContent='Necesitamos al menos 5 resultados históricos de ese horario para generar un análisis inicial. Guarda o importa resultados.';return;}const c=calc(history);const target=src==='tarde'?'Noche · 9:45 PM':'Tarde · 1:45 PM del día siguiente';const id=Date.now();db.evaluations.push({id,source:src,target,decenas:c.decenas,terminales:c.terminales,historyCount:c.count,status:'pendiente'});saveDB();$('output').innerHTML='<div>Próximo horario: <b>'+target+'</b></div><p>Decenas descartadas</p><div class="numbers">'+c.decenas.map(rangeLabel).join(' · ')+'</div><p>Terminales descartados</p><div class="numbers">'+c.terminales.join(' · ')+'</div><p class="muted">Base analizada: '+c.count+' resultados. Las decenas se ordenan por frecuencia de los últimos 20 sorteos; los terminales, por frecuencia de todo el historial.</p><label>Al conocer el próximo resultado, introdúcelo para evaluar el descarte</label><input id="evalResult" inputmode="numeric" maxlength="3" placeholder="Resultado Pick 3"><button class="btn primary" style="width:100%;margin-top:8px" id="check">Evaluar descarte</button>'; $('check').onclick=()=>evaluate(id,$('evalResult').value);};
 function evaluate(id,r){if(!/^\d{3}$/.test(r)){alert('Escribe las tres cifras del resultado.');return;}const e=db.evaluations.find(x=>x.id===id);if(!e||e.status!=='pendiente'){alert('Esta evaluación ya fue completada.');return;}const d=decena(r[1]),t=terminal(r[2]);e.result=r;e.actualDecena=d;e.actualTerminal=t;e.decenaHit=!e.decenas.includes(d);e.terminalHit=!e.terminales.includes(t);e.status='evaluada';addDraw(today(),e.target.startsWith('Noche')?'noche':'tarde',r);saveDB();$('output').innerHTML='<p>Resultado: <b class="gold">'+r+'</b></p><p>Decena '+d+': '+(e.decenaHit?'<span class="ok">descarte acertado</span>':'<span class="danger">apareció en los descartes</span>')+'</p><p>Terminal '+t+': '+(e.terminalHit?'<span class="ok">descarte acertado</span>':'<span class="danger">apareció en los descartes</span>')+'</p>';renderRecent();renderStats();}
 function statsRank(history,kind,mode){
  const vals=history.map(x=>kind==='decenas'?Number(x.result[1]):Number(x.result[2]));
@@ -79,7 +66,7 @@ function statsRank(history,kind,mode){
  }else if(mode==='60/40'){
   const recent=vals.slice(-20),rc=Array(10).fill(0);recent.forEach(n=>rc[n]++);
   scores=counts.map((n,i)=>.6*n/history.length+.4*rc[i]/Math.max(1,recent.length));
- }else if(mode==='ausencia'){
+ }else if(mode==='actual'){const sample=kind==='decenas'?vals.slice(-20):vals;scores=Array(10).fill(0);sample.forEach(n=>scores[n]++);\n }else if(mode==='ausencia'){
   scores=Array(10).fill(0).map((_,i)=>{const at=vals.lastIndexOf(i);return at<0?-vals.length:-(vals.length-1-at);});
  }
  return Array.from({length:10},(_,i)=>i).sort((a,b)=>scores[a]-scores[b]||a-b).slice(0,7);
@@ -113,6 +100,35 @@ function renderStats(){
  $('statistics').innerHTML='<p><b>Mes evaluado: '+bt.month+'</b> · '+bt.n+' sorteos comprobados</p><h3 style="color:var(--gold)">Mejor equilibrio del mes</h3>'+card(best)+(best.dh>best.df&&best.th>best.tf?'<p class="ok"><b>Superó los fallos en ambas categorías este mes.</b></p>':'<p class="danger"><b>No superó los fallos en ambas categorías este mes.</b></p>')+'<h3 style="color:var(--gold);margin-top:16px">Método actual</h3>'+(current?card(current):'<p class="muted">Sin evaluaciones suficientes.</p>')+'<details style="margin-top:12px"><summary>Comparar todos los métodos</summary><div class="stat-cards" style="margin-top:10px">'+ranked.map(card).join('')+'</div></details><p class="muted" style="margin-top:14px">Prueba cronológica: cada resultado se compara con descartes calculados solo con resultados anteriores del horario contrario. Se requieren 10 resultados previos. Esta comparación es experimental y no garantiza sorteos futuros.</p>';
 }
 renderRecent();
+
+const EXCEL_HISTORY_VERSION='excel-2010-2026-12-16-v1';
+async function installExcelHistory(){
+ if(localStorage.getItem('ddf-history-source')===EXCEL_HISTORY_VERSION)return;
+ const response=await fetch('./history-data.csv.gz');
+ if(!response.ok)throw new Error('No se encontró history-data.csv.gz');
+ if(!('DecompressionStream' in window))throw new Error('Este navegador no permite importar el historial comprimido.');
+ const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+ const csv=await new Response(stream).text();
+ const imported=[];
+ for(const line of csv.trim().split(/\n+/)){
+  const p=line.split(',');
+  if(p.length!==3||!/^\d{4}-\d{2}-\d{2}$/.test(p[0])||!/^\d{3}$/.test(p[2]))continue;
+  const draw=p[1]==='D'?'tarde':p[1]==='N'?'noche':null;
+  if(draw)imported.push({date:p[0],draw,result:p[2]});
+ }
+ if(imported.length!==12165)throw new Error('El historial importado no está completo: '+imported.length+' de 12165 registros.');
+ db={draws:imported,evaluations:[]};
+ db.draws.sort((a,b)=>(a.date+a.draw).localeCompare(b.date+b.draw));
+ saveDB();
+ localStorage.setItem('ddf-history-source',EXCEL_HISTORY_VERSION);
+ renderRecent();renderStats();
+ $('output').textContent='Historial Excel instalado: 12.163 resultados originales más los dos resultados del 16 de diciembre. La base anterior fue sustituida.';
+ $('forecastOutput').textContent='Historial actualizado. Ya puedes generar un pronóstico.';
+ $('backtestOutput').textContent='Historial Excel instalado. Ejecuta la prueba histórica.';
+}
+installExcelHistory().catch(err=>{console.error('No se pudo instalar el historial Excel:',err);});
+window.addEventListener('online',()=>installExcelHistory().catch(()=>{}));
+
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
 
 
@@ -126,7 +142,7 @@ function runHistoricalTest(){
  let evaluated=0,decenaHits=0,terminalHits=0,details=[];
  for(let i=start;i<history.length;i++){const prediction=calc(history.slice(0,i));const actual=history[i];const d=decena(actual.result[1]),t=terminal(actual.result[2]);const dh=!prediction.decenas.includes(d),th=!prediction.terminales.includes(t);evaluated++;if(dh)decenaHits++;if(th)terminalHits++;details.push({date:actual.date,result:actual.result,dh,th});}
  const pct=n=>(100*n/evaluated).toFixed(1),label=draw==='tarde'?'TARDE · 1:45 PM':'NOCHE · 9:45 PM',range=mode==='100'?'Últimos 100 sorteos disponibles':'Todo el historial disponible';
- $('backtestOutput').innerHTML='<p><b>FLORIDA '+label+'</b></p><p>'+range+' · Resultados disponibles: <b>'+history.length+'</b> · Sorteos evaluados: <b>'+evaluated+'</b></p><div class="stat-cards"><div class="stat-card"><h3>Decenas</h3><div class="big good">'+decenaHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-decenaHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(decenaHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 30%</p></div><div class="stat-card"><h3>Terminales</h3><div class="big good">'+terminalHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-terminalHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(terminalHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 30%</p></div></div><p class="muted">Cada pronóstico se calcula únicamente con los resultados anteriores a ese sorteo. Los primeros cinco resultados sirven como base inicial y no se evalúan. La prueba retrospectiva no garantiza resultados futuros.</p><details><summary>Ver sorteos evaluados</summary><div>'+details.map(x=>'<p>'+x.date+' · '+x.result+' · Decena: '+(x.dh?'acierto':'fallo')+' · Terminal: '+(x.th?'acierto':'fallo')+'</p>').join('')+'</div></details>';
+ $('backtestOutput').innerHTML='<p><b>FLORIDA '+label+'</b></p><p>'+range+' · Resultados disponibles: <b>'+history.length+'</b> · Sorteos evaluados: <b>'+evaluated+'</b></p><div class="stat-cards"><div class="stat-card"><h3>Decenas</h3><div class="big good">'+decenaHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-decenaHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(decenaHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 30%</p></div><div class="stat-card"><h3>Terminales</h3><div class="big good">'+terminalHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-terminalHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(terminalHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 30%</p></div></div><p class="muted">Cada pronóstico se calcula únicamente con los resultados anteriores a ese sorteo. Método: últimos 20 para decenas y todo el historial para terminales. Los primeros cinco resultados sirven como base inicial y no se evalúan. La prueba retrospectiva no garantiza resultados futuros.</p><details><summary>Ver sorteos evaluados</summary><div>'+details.map(x=>'<p>'+x.date+' · '+x.result+' · Decena: '+(x.dh?'acierto':'fallo')+' · Terminal: '+(x.th?'acierto':'fallo')+'</p>').join('')+'</div></details>';
 }
 $('runBacktest').onclick=runHistoricalTest;
 
