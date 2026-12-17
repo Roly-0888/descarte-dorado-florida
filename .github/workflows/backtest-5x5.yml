@@ -1,0 +1,19 @@
+name: Backtest estadístico 5x5
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/backtest_5x5.py"
+      - "www/history-data.csv.gz"
+      - ".github/workflows/backtest-5x5.yml"
+permissions:
+  contents: read
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar historial y código de prueba
+        uses: actions/checkout@v4
+      - name: Ejecutar comparación cronológica 3x3 frente a 5x5
+        run: python3 tools/backtest_5x5.py
