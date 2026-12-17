@@ -106,36 +106,48 @@ function renderStats(){
 }
 renderRecent();
 
-const EXCEL_HISTORY_VERSION='excel-2010-2026-12-16-v2';
+const EXCEL_HISTORY_VERSION='excel-2010-2026-12-16-v3';
 async function installExcelHistory(){
  const status=$('historyStatus');
- if(localStorage.getItem('ddf-history-source')===EXCEL_HISTORY_VERSION&&db.draws.length===12165){if(status)status.textContent='Historial Excel instalado correctamente: '+db.draws.length.toLocaleString('es-ES')+' resultados.';return;}
- if(status)status.textContent='Comprobando e instalando el historial completo de Florida…';
- const response=await fetch('./history-data.csv.gz');
- if(!response.ok)throw new Error('No se encontró history-data.csv.gz');
- if(!('DecompressionStream' in window))throw new Error('Este navegador no permite importar el historial comprimido.');
- const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
- const csv=await new Response(stream).text();
+ if(localStorage.getItem('ddf-history-source')===EXCEL_HISTORY_VERSION&&db.draws.length===12165){
+  if(status)status.textContent='Historial Excel completo instalado: '+db.draws.length.toLocaleString('es-ES')+' resultados.';
+  return;
+ }
+ if(status)status.textContent='Instalando historial Excel completo de Florida…';
+ let csv='';
+ const plain=await fetch('./history-data.csv',{cache:'no-store'});
+ if(plain.ok)csv=await plain.text();
+ if(!csv){
+  const zipped=await fetch('./history-data.csv.gz',{cache:'no-store'});
+  if(!zipped.ok)throw new Error('No se encontró el historial CSV en la aplicación.');
+  if(!('DecompressionStream' in window))throw new Error('Falta el historial CSV preparado para este Android.');
+  csv=await new Response(zipped.body.pipeThrough(new DecompressionStream('gzip'))).text();
+ }
  const imported=[];
  for(const line of csv.trim().split(/\n+/)){
-  const p=line.split(',');
+  const p=line.trim().split(',');
   if(p.length!==3||!/^\d{4}-\d{2}-\d{2}$/.test(p[0])||!/^\d{3}$/.test(p[2]))continue;
   const draw=p[1]==='D'?'tarde':p[1]==='N'?'noche':null;
   if(draw)imported.push({date:p[0],draw,result:p[2]});
  }
- if(imported.length!==12165)throw new Error('El historial importado no está completo: '+imported.length+' de 12165 registros.');
+ if(imported.length!==12165)throw new Error('Historial incompleto: '+imported.length+' de 12165 resultados.');
  db={draws:imported,evaluations:[]};
  db.draws.sort((a,b)=>(a.date+a.draw).localeCompare(b.date+b.draw));
  saveDB();
  localStorage.setItem('ddf-history-source',EXCEL_HISTORY_VERSION);
  renderRecent();renderStats();
- const message='Historial Excel instalado: 12.163 resultados originales más los dos resultados del 16 de diciembre. La base anterior fue sustituida.';
+ const message='EXCEL CARGADO CORRECTAMENTE: 12.165 resultados de Florida instalados. La base anterior fue sustituida.';
  if(status)status.textContent=message;
  $('output').textContent=message;
- $('forecastOutput').textContent='Historial actualizado. Ya puedes generar un pronóstico.';
- $('backtestOutput').textContent='Historial Excel instalado. Ejecuta la prueba histórica.';
+ $('forecastOutput').textContent='Historial Excel completo instalado. Ya puedes generar el pronóstico.';
+ $('backtestOutput').textContent='Historial Excel completo instalado. Ejecuta la prueba histórica.';
 }
-installExcelHistory().catch(err=>{console.error('No se pudo instalar el historial Excel:',err);const msg='No se pudo instalar el historial Excel: '+(err&&err.message?err.message:String(err));const status=$('historyStatus');if(status)status.textContent=msg;$('output').textContent=msg;});
+installExcelHistory().catch(err=>{
+ console.error('No se pudo instalar el historial Excel:',err);
+ const msg='ERROR AL CARGAR EL EXCEL: '+(err&&err.message?err.message:String(err));
+ const status=$('historyStatus');if(status)status.textContent=msg;
+ $('output').textContent=msg;
+});
 window.addEventListener('online',()=>installExcelHistory().catch(()=>{}));
 
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
@@ -216,7 +228,7 @@ function roundedImage(ctx,img,x,y,size){ctx.save();ctx.beginPath();ctx.arc(x+siz
 function loadImg(data){return new Promise(resolve=>{if(!data)return resolve(null);const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=data;});}
 async function createPoster(){
  if(!currentForecast){alert('Primero genera el pronóstico.');return;}
- const template=await loadImg('descarte-dorado-plantilla-pronostico.png');
+ const template=await loadImg('./descarte-dorado-plantilla-pronostico.png');
  if(!template){alert('No se encontró la nueva plantilla visual. Actualiza la aplicación e inténtalo de nuevo.');return;}
  const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=1000;
  const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0,1000,1000);
