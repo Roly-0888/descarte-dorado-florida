@@ -45,16 +45,14 @@ function renderRecent(){const a=[...db.draws].reverse().slice(0,12);$('recent').
 function decena(n){return Number(n);}function terminal(n){return Number(n)%10;}
 function rangeLabel(n){return String(n*10).padStart(2,'0')+' al '+String(n*10+9).padStart(2,'0');}
 function calc(history,targetDraw){
- // Método experimental de prueba durante siete días:
- // Tarde: todo el historial para decenas y últimos 5 para terminales.
- // Noche: últimos 100 para decenas y todo el historial para terminales.
- const dWindow=targetDraw==='tarde'?history:history.slice(-100);
- const tWindow=targetDraw==='tarde'?history.slice(-5):history;
- const count=(items,pos)=>{const c=Array(10).fill(0);items.forEach(x=>c[Number(x.result[pos])]++);return c;};
- const dc=count(dWindow,1),tc=count(tWindow,2);
- const rank=c=>Array.from({length:10},(_,i)=>i).sort((a,b)=>c[a]-c[b]||a-b).slice(0,7);
- const survivors=c=>Array.from({length:10},(_,i)=>i).sort((a,b)=>c[b]-c[a]||a-b).slice(0,3);
- return {decenas:rank(dc),terminales:rank(tc),survivorsD:survivors(dc),survivorsT:survivors(tc),count:history.length,method:targetDraw==='tarde'?'Tarde: todo decenas + últimos 5 terminales':'Noche: últimos 100 decenas + todo terminales'};
+ // Métodos fijos autorizados: cinco decenas y cinco terminales de descarte.
+ // Día: decenas 2,3,5,6,7; terminales 0,1,3,6,7.
+ // Noche: decenas 2,3,5,6,7; terminales 0,1,2,3,7.
+ const methods={tarde:{decenas:[2,3,5,6,7],terminales:[0,1,3,6,7]},noche:{decenas:[2,3,5,6,7],terminales:[0,1,2,3,7]}};
+ const selected=methods[targetDraw]||methods.tarde;
+ const survivorsD=Array.from({length:10},(_,i)=>i).filter(i=>!selected.decenas.includes(i));
+ const survivorsT=Array.from({length:10},(_,i)=>i).filter(i=>!selected.terminales.includes(i));
+ return {decenas:selected.decenas.slice(),terminales:selected.terminales.slice(),survivorsD,survivorsT,count:history.length,method:targetDraw==='tarde'?'Método fijo Florida Día':'Método fijo Florida Noche'};
 }
 $('generate').onclick=()=>{const src=$('source').value;const history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('output').textContent='Necesitamos al menos 5 resultados históricos de ese horario para generar un análisis inicial. Guarda o importa resultados.';return;}const targetDraw=src==='tarde'?'noche':'tarde';const c=calc(history,targetDraw);const target=src==='tarde'?'Noche · 9:45 PM':'Tarde · 1:30 PM del día siguiente';const id=Date.now();db.evaluations.push({id,source:src,target,decenas:c.decenas,terminales:c.terminales,historyCount:c.count,method:c.method,status:'pendiente'});saveDB();$('output').innerHTML='<div>Próximo horario: <b>'+target+'</b></div><p>Decenas descartadas</p><div class="numbers">'+c.decenas.map(rangeLabel).join(' · ')+'</div><p>Terminales descartados</p><div class="numbers">'+c.terminales.join(' · ')+'</div><p class="muted">Método de prueba: '+c.method+'. Base analizada: '+c.count+' resultados.</p><label>Al conocer el próximo resultado, introdúcelo para evaluar el descarte</label><input id="evalResult" inputmode="numeric" maxlength="3" placeholder="Resultado Pick 3"><button class="btn primary" style="width:100%;margin-top:8px" id="check">Evaluar descarte</button>'; $('check').onclick=()=>evaluate(id,$('evalResult').value);};
 function evaluate(id,r){if(!/^\d{3}$/.test(r)){alert('Escribe las tres cifras del resultado.');return;}const e=db.evaluations.find(x=>x.id===id);if(!e||e.status!=='pendiente'){alert('Esta evaluación ya fue completada.');return;}const d=decena(r[1]),t=terminal(r[2]);e.result=r;e.actualDecena=d;e.actualTerminal=t;e.decenaHit=!e.decenas.includes(d);e.terminalHit=!e.terminales.includes(t);e.status='evaluada';addDraw(today(),e.target.startsWith('Noche')?'noche':'tarde',r);saveDB();$('output').innerHTML='<p>Resultado: <b class="gold">'+r+'</b></p><p>Decena '+d+': '+(e.decenaHit?'<span class="ok">descarte acertado</span>':'<span class="danger">apareció en los descartes</span>')+'</p><p>Terminal '+t+': '+(e.terminalHit?'<span class="ok">descarte acertado</span>':'<span class="danger">apareció en los descartes</span>')+'</p>';renderRecent();renderStats();}
@@ -76,7 +74,7 @@ function statsRank(history,kind,mode){
 function monthlyMethodTest(){
  const all=db.draws.filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)&&/^\\d{3}$/.test(x.result)).slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.draw==='tarde'?-1:1));
  if(!all.length)return {month:'',rows:[],n:0};
- const month=all[all.length-1].date.slice(0,7),modes=[['Últimos 5',5],['Últimos 10',10],['Últimos 20',20],['Últimos 30',30],['Últimos 50',50],['Todo el historial','all'],['Método actual (20 decenas + todo terminales)','actual'],['Mayor ausencia','ausencia']];
+ const month=all[all.length-1].date.slice(0,7),modes=[['Últimos 5',5],['Últimos 10',10],['Últimos 20',20],['Últimos 30',30],['Últimos 50',50],['Todo el historial','all'],['Método fijo autorizado (5 + 5)','actual'],['Mayor ausencia','ausencia']];
  const rows=modes.map(([name,mode])=>({name,mode,dh:0,df:0,th:0,tf:0,n:0}));
  for(const target of all.filter(x=>x.date.slice(0,7)===month)){
   const source=target.draw==='noche'?'tarde':'noche';
@@ -100,7 +98,7 @@ function renderStats(){
  const bt=monthlyMethodTest();
  if(!bt.n){$('statistics').innerHTML=trialHtml+'<p class="muted">Aún no hay suficientes resultados anteriores del horario contrario para la comparación mensual.</p>';return;}
  const ranked=bt.rows.slice().sort((a,b)=>Math.min(b.dh/b.n,b.th/b.n)-Math.min(a.dh/a.n,a.th/a.n));
- const best=ranked[0],current=bt.rows.find(x=>x.name==='Método actual (20 decenas + todo terminales)');
+ const best=ranked[0],current=bt.rows.find(x=>x.name==='Método fijo autorizado (5 + 5)');
  const card=x=>'<div class="stat-card"><h3>'+x.name+'</h3><b>Decenas</b><div class="big good">'+x.dh+'</div><div class="muted">Aciertos · '+x.df+' fallos</div><p><b>'+pct(x.dh,x.n)+'%</b></p><b>Terminales</b><div class="big good">'+x.th+'</div><div class="muted">Aciertos · '+x.tf+' fallos</div><p><b>'+pct(x.th,x.n)+'%</b></p></div>';
  $('statistics').innerHTML=trialHtml+'<p><b>Mes evaluado: '+bt.month+'</b> · '+bt.n+' sorteos comprobados</p><h3 style="color:var(--gold)">Mejor equilibrio del mes</h3>'+card(best)+(best.dh>best.df&&best.th>best.tf?'<p class="ok"><b>Superó los fallos en ambas categorías este mes.</b></p>':'<p class="danger"><b>No superó los fallos en ambas categorías este mes.</b></p>')+'<h3 style="color:var(--gold);margin-top:16px">Método histórico de referencia</h3>'+(current?card(current):'<p class="muted">Sin evaluaciones suficientes.</p>')+'<details style="margin-top:12px"><summary>Comparar todos los métodos</summary><div class="stat-cards" style="margin-top:10px">'+ranked.map(card).join('')+'</div></details><p class="muted" style="margin-top:14px">Prueba cronológica: cada resultado se compara con descartes calculados solo con resultados anteriores del horario contrario. Se requieren 10 resultados previos. Esta comparación es experimental y no garantiza sorteos futuros.</p>';
 }
@@ -151,7 +149,7 @@ function runHistoricalTest(){
  let evaluated=0,decenaHits=0,terminalHits=0,details=[];
  for(let i=start;i<history.length;i++){const prediction=calc(history.slice(0,i),draw);const actual=history[i];const d=decena(actual.result[1]),t=terminal(actual.result[2]);const dh=!prediction.decenas.includes(d),th=!prediction.terminales.includes(t);evaluated++;if(dh)decenaHits++;if(th)terminalHits++;details.push({date:actual.date,result:actual.result,dh,th});}
  const pct=n=>(100*n/evaluated).toFixed(1),label=draw==='tarde'?'TARDE · 1:30 PM':'NOCHE · 9:45 PM',range=mode==='100'?'Últimos 100 sorteos disponibles':'Todo el historial disponible';
- $('backtestOutput').innerHTML='<p><b>FLORIDA '+label+'</b></p><p>'+range+' · Resultados disponibles: <b>'+history.length+'</b> · Sorteos evaluados: <b>'+evaluated+'</b></p><div class="stat-cards"><div class="stat-card"><h3>Decenas</h3><div class="big good">'+decenaHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-decenaHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(decenaHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 30%</p></div><div class="stat-card"><h3>Terminales</h3><div class="big good">'+terminalHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-terminalHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(terminalHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 30%</p></div></div><p class="muted">Cada pronóstico se calcula únicamente con los resultados anteriores a ese sorteo. Método: últimos 20 para decenas y todo el historial para terminales. Los primeros cinco resultados sirven como base inicial y no se evalúan. La prueba retrospectiva no garantiza resultados futuros.</p><details><summary>Ver sorteos evaluados</summary><div>'+details.map(x=>'<p>'+x.date+' · '+x.result+' · Decena: '+(x.dh?'acierto':'fallo')+' · Terminal: '+(x.th?'acierto':'fallo')+'</p>').join('')+'</div></details>';
+ $('backtestOutput').innerHTML='<p><b>FLORIDA '+label+'</b></p><p>'+range+' · Resultados disponibles: <b>'+history.length+'</b> · Sorteos evaluados: <b>'+evaluated+'</b></p><div class="stat-cards"><div class="stat-card"><h3>Decenas</h3><div class="big good">'+decenaHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-decenaHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(decenaHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 30%</p></div><div class="stat-card"><h3>Terminales</h3><div class="big good">'+terminalHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-terminalHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(terminalHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 30%</p></div></div><p class="muted">Cada pronóstico se calcula únicamente con los resultados anteriores a ese sorteo. Método fijo de cinco descartes por posición, según el horario evaluado. Los primeros cinco resultados sirven como base inicial y no se evalúan. La prueba retrospectiva no garantiza resultados futuros.</p><details><summary>Ver sorteos evaluados</summary><div>'+details.map(x=>'<p>'+x.date+' · '+x.result+' · Decena: '+(x.dh?'acierto':'fallo')+' · Terminal: '+(x.th?'acierto':'fallo')+'</p>').join('')+'</div></details>';
 }
 $('runBacktest').onclick=runHistoricalTest;
 
@@ -171,15 +169,15 @@ function compareDiscardMethods(){
   {name:'Últimos 50',dWindow:50,tWindow:50},
   {name:'Últimos 100',dWindow:100,tWindow:100},
   {name:'Todo el historial',dWindow:'all',tWindow:'all'},
-  {name:'Método actual (20 decenas + todo terminales)',dWindow:20,tWindow:'all'},
+  {name:'Método fijo autorizado (5 + 5)',dWindow:20,tWindow:'all'},
   {name:'Nueva combinación (todo decenas + últimos 5 terminales)',dWindow:'all',tWindow:5}
  ];
  // Configuración candidata específica para el horario seleccionado.
  // Tarde: todo el historial de decenas + últimos 5 terminales.
  // Noche: últimos 100 de decenas + todo el historial de terminales.
  const candidate=draw==='tarde'
-  ? {name:'Candidata Tarde (todo decenas + últimos 5 terminales)',dWindow:'all',tWindow:5}
-  : {name:'Candidata Noche (últimos 100 decenas + todo terminales)',dWindow:100,tWindow:'all'};
+  ? {name:'Método fijo autorizado Tarde (5 + 5)',dWindow:'all',tWindow:5}
+  : {name:'Método fijo autorizado Noche (5 + 5)',dWindow:100,tWindow:'all'};
  methods.push(candidate);
  const results=methods.map(m=>({...m,dh:0,th:0,n:0}));
  const rank7=(arr,pos)=>{
@@ -203,14 +201,14 @@ function compareDiscardMethods(){
  $('backtestOutput').innerHTML='<p><b>COMPARACIÓN DE MÉTODOS · FLORIDA '+label+'</b></p><p>Prueba común: '+results[0].n.toLocaleString('es-ES')+' sorteos evaluados después de los primeros 100 resultados. Cada método usa solo datos anteriores a cada sorteo.</p><div style="overflow-x:auto"><table><thead><tr><th>Método</th><th>Decenas</th><th>Terminales</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="muted">Referencia aleatoria: aproximadamente 30% de acierto en cada categoría. Los métodos se comparan sobre exactamente los mismos sorteos. La nueva combinación se mantiene en prueba hasta revisar sus resultados; una diferencia pequeña no demuestra ventaja real ni garantiza resultados futuros.</p>';
 }
 
-// PRONOSTICO FLORIDA: combina 3 decenas supervivientes x 3 terminales supervivientes.
+// PRONÓSTICO FLORIDA: combina 5 decenas supervivientes x 5 terminales supervivientes.
 const PHOTO_LEFT='ddf-photo-left',PHOTO_RIGHT='ddf-photo-right';
 let currentForecast=null;
 function compressPhoto(file,key){if(!file||!file.type.startsWith('image/'))return;const reader=new FileReader();reader.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),scale=Math.min(1,700/Math.max(im.width,im.height));c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);try{localStorage.setItem(key,c.toDataURL('image/jpeg',.78));alert('Fotografía guardada en este teléfono.');}catch(e){alert('La imagen es demasiado grande. Elige una foto más pequeña.');}};im.src=reader.result;};reader.readAsDataURL(file);}
 $('leftPhoto').onchange=e=>compressPhoto(e.target.files[0],PHOTO_LEFT);
 $('rightPhoto').onchange=e=>compressPhoto(e.target.files[0],PHOTO_RIGHT);
 function datePlus(date,days){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10);}
-function makeForecast(){const src=$('forecastSource').value,history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('forecastOutput').textContent='Necesitamos al menos 5 resultados de ese horario. Guarda o importa resultados primero.';return;}const targetDraw=src==='tarde'?'noche':'tarde';const c=calc(history,targetDraw);const nums=c.survivorsD.flatMap(d=>c.survivorsT.map(t=>String(d)+String(t)));const target=src==='tarde'?'NOCHE':'TARDE';const time=src==='tarde'?'9:45 PM':'1:30 PM';const date=src==='tarde'?today():datePlus(today(),1);currentForecast={nums,target,time,date,decenas:c.survivorsD,terminales:c.survivorsT};$('forecastOutput').innerHTML='<p><b>'+target+' · '+time+'</b> · '+date+'</p><p>Decenas que quedan: <span class="gold">'+c.survivorsD.map(rangeLabel).join(' · ')+'</span></p><p>Terminales que quedan: <span class="gold">'+c.survivorsT.join(' · ')+'</span></p><div class="forecast-grid">'+nums.map(n=>'<span>'+n+'</span>').join('')+'</div><p class="muted">Método aplicado: '+c.method+'. Combinación de las 3 decenas restantes con los 3 terminales restantes. Base: '+c.count+' resultados del horario de referencia.</p>';}
+function makeForecast(){const src=$('forecastSource').value,history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('forecastOutput').textContent='Necesitamos al menos 5 resultados de ese horario. Guarda o importa resultados primero.';return;}const targetDraw=src==='tarde'?'noche':'tarde';const c=calc(history,targetDraw);const nums=c.survivorsD.flatMap(d=>c.survivorsT.map(t=>String(d)+String(t)));const target=src==='tarde'?'NOCHE':'TARDE';const time=src==='tarde'?'9:45 PM':'1:30 PM';const date=src==='tarde'?today():datePlus(today(),1);currentForecast={nums,target,time,date,decenas:c.survivorsD,terminales:c.survivorsT};$('forecastOutput').innerHTML='<p><b>'+target+' · '+time+'</b> · '+date+'</p><p>Decenas que quedan: <span class="gold">'+c.survivorsD.map(rangeLabel).join(' · ')+'</span></p><p>Terminales que quedan: <span class="gold">'+c.survivorsT.join(' · ')+'</span></p><div class="forecast-grid">'+nums.map(n=>'<span>'+n+'</span>').join('')+'</div><p class="muted">Método aplicado: '+c.method+'. Cruce de las 5 decenas restantes con los 5 terminales restantes: 25 números. Base: '+c.count+' resultados del horario de referencia.</p>';}
 $('makeForecast').onclick=makeForecast;
 function roundedImage(ctx,img,x,y,size){ctx.save();ctx.beginPath();ctx.arc(x+size/2,y+size/2,size/2,0,Math.PI*2);ctx.clip();const s=Math.max(size/img.width,size/img.height),w=img.width*s,h=img.height*s;ctx.drawImage(img,x+(size-w)/2,y+(size-h)/2,w,h);ctx.restore();ctx.strokeStyle='#d8ad45';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x+size/2,y+size/2,size/2,0,Math.PI*2);ctx.stroke();}
 function loadImg(data){return new Promise(resolve=>{if(!data)return resolve(null);const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=data;});}
