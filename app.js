@@ -69,7 +69,7 @@ function statsRank(history,kind,mode){
  }else if(mode==='ausencia'){
   scores=Array(10).fill(0).map((_,i)=>{const at=vals.lastIndexOf(i);return at<0?-vals.length:-(vals.length-1-at);});
  }
- return Array.from({length:10},(_,i)=>i).sort((a,b)=>scores[a]-scores[b]||a-b).slice(0,7);
+ return Array.from({length:10},(_,i)=>i).sort((a,b)=>scores[a]-scores[b]||a-b).slice(0,5);
 }
 function monthlyMethodTest(){
  const all=db.draws.filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)&&/^\\d{3}$/.test(x.result)).slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.draw==='tarde'?-1:1));
@@ -149,7 +149,7 @@ function runHistoricalTest(){
  let evaluated=0,decenaHits=0,terminalHits=0,details=[];
  for(let i=start;i<history.length;i++){const prediction=calc(history.slice(0,i),draw);const actual=history[i];const d=decena(actual.result[1]),t=terminal(actual.result[2]);const dh=!prediction.decenas.includes(d),th=!prediction.terminales.includes(t);evaluated++;if(dh)decenaHits++;if(th)terminalHits++;details.push({date:actual.date,result:actual.result,dh,th});}
  const pct=n=>(100*n/evaluated).toFixed(1),label=draw==='tarde'?'TARDE · 1:30 PM':'NOCHE · 9:45 PM',range=mode==='100'?'Últimos 100 sorteos disponibles':'Todo el historial disponible';
- $('backtestOutput').innerHTML='<p><b>FLORIDA '+label+'</b></p><p>'+range+' · Resultados disponibles: <b>'+history.length+'</b> · Sorteos evaluados: <b>'+evaluated+'</b></p><div class="stat-cards"><div class="stat-card"><h3>Decenas</h3><div class="big good">'+decenaHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-decenaHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(decenaHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 30%</p></div><div class="stat-card"><h3>Terminales</h3><div class="big good">'+terminalHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-terminalHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(terminalHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 30%</p></div></div><p class="muted">Cada pronóstico se calcula únicamente con los resultados anteriores a ese sorteo. Método fijo de cinco descartes por posición, según el horario evaluado. Los primeros cinco resultados sirven como base inicial y no se evalúan. La prueba retrospectiva no garantiza resultados futuros.</p><details><summary>Ver sorteos evaluados</summary><div>'+details.map(x=>'<p>'+x.date+' · '+x.result+' · Decena: '+(x.dh?'acierto':'fallo')+' · Terminal: '+(x.th?'acierto':'fallo')+'</p>').join('')+'</div></details>';
+ $('backtestOutput').innerHTML='<p><b>FLORIDA '+label+'</b></p><p>'+range+' · Resultados disponibles: <b>'+history.length+'</b> · Sorteos evaluados: <b>'+evaluated+'</b></p><div class="stat-cards"><div class="stat-card"><h3>Decenas</h3><div class="big good">'+decenaHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-decenaHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(decenaHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 50%</p></div><div class="stat-card"><h3>Terminales</h3><div class="big good">'+terminalHits+'</div><div class="muted">Aciertos</div><div class="big bad">'+(evaluated-terminalHits)+'</div><div class="muted">Fallos</div><p><b>'+pct(terminalHits)+'%</b> de acierto</p><p class="muted">Referencia teórica aleatoria: 50%</p></div></div><p class="muted">Cada pronóstico se calcula únicamente con los resultados anteriores a ese sorteo. Método fijo de cinco descartes por posición, según el horario evaluado. Los primeros cinco resultados sirven como base inicial y no se evalúan. La prueba retrospectiva no garantiza resultados futuros.</p><details><summary>Ver sorteos evaluados</summary><div>'+details.map(x=>'<p>'+x.date+' · '+x.result+' · Decena: '+(x.dh?'acierto':'fallo')+' · Terminal: '+(x.th?'acierto':'fallo')+'</p>').join('')+'</div></details>';
 }
 $('runBacktest').onclick=runHistoricalTest;
 
@@ -183,7 +183,7 @@ function compareDiscardMethods(){
  const rank7=(arr,pos)=>{
   const counts=Array(10).fill(0);
   arr.forEach(x=>counts[Number(x.result[pos])]++);
-  return Array.from({length:10},(_,i)=>i).sort((x,y)=>counts[x]-counts[y]||x-y).slice(0,7);
+  return Array.from({length:10},(_,i)=>i).sort((x,y)=>counts[x]-counts[y]||x-y).slice(0,5);
  };
  for(let i=warmup;i<history.length;i++){
   const prior=history.slice(0,i),actual=history[i],d=Number(actual.result[1]),t=Number(actual.result[2]);
@@ -198,7 +198,7 @@ function compareDiscardMethods(){
  const pct=(v,n)=>(100*v/n).toFixed(2);
  const label=draw==='tarde'?'TARDE · 1:30 PM':'NOCHE · 9:45 PM';
  const rows=results.map(m=>'<tr><td>'+m.name+'</td><td><b>'+pct(m.dh,m.n)+'%</b><br><small>'+m.dh+' aciertos / '+(m.n-m.dh)+' fallos</small></td><td><b>'+pct(m.th,m.n)+'%</b><br><small>'+m.th+' aciertos / '+(m.n-m.th)+' fallos</small></td></tr>').join('');
- $('backtestOutput').innerHTML='<p><b>COMPARACIÓN DE MÉTODOS · FLORIDA '+label+'</b></p><p>Prueba común: '+results[0].n.toLocaleString('es-ES')+' sorteos evaluados después de los primeros 100 resultados. Cada método usa solo datos anteriores a cada sorteo.</p><div style="overflow-x:auto"><table><thead><tr><th>Método</th><th>Decenas</th><th>Terminales</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="muted">Referencia aleatoria: aproximadamente 30% de acierto en cada categoría. Los métodos se comparan sobre exactamente los mismos sorteos. La nueva combinación se mantiene en prueba hasta revisar sus resultados; una diferencia pequeña no demuestra ventaja real ni garantiza resultados futuros.</p>';
+ $('backtestOutput').innerHTML='<p><b>COMPARACIÓN DE MÉTODOS · FLORIDA '+label+'</b></p><p>Prueba común: '+results[0].n.toLocaleString('es-ES')+' sorteos evaluados después de los primeros 100 resultados. Cada método usa solo datos anteriores a cada sorteo.</p><div style="overflow-x:auto"><table><thead><tr><th>Método</th><th>Decenas</th><th>Terminales</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="muted">Referencia aleatoria: 50% de acierto en cada categoría al descartar cinco de diez cifras. Los métodos se comparan sobre exactamente los mismos sorteos. La nueva combinación se mantiene en prueba hasta revisar sus resultados; una diferencia pequeña no demuestra ventaja real ni garantiza resultados futuros.</p>';
 }
 
 // PRONÓSTICO FLORIDA: combina 5 decenas supervivientes x 5 terminales supervivientes.
@@ -223,9 +223,9 @@ async function createPoster(){
  ctx.textAlign='center';ctx.textBaseline='middle';
  ctx.fillStyle='#f8d66c';ctx.font='bold 27px Arial';
  ctx.fillText(currentForecast.target+' · '+currentForecast.time+' · '+dateLabel,500,376,410);
- const xs=[333,500,667],ys=[480,620,760];let k=0;
- ctx.fillStyle='#171008';ctx.font='bold 58px Arial';
- for(let r=0;r<3;r++)for(let col=0;col<3;col++){
+ const xs=[250,375,500,625,750],ys=[455,545,635,725,815];let k=0;
+ ctx.fillStyle='#171008';ctx.font='bold 38px Arial';
+ for(let r=0;r<5;r++)for(let col=0;col<5;col++){
   ctx.fillText(String(currentForecast.nums[k++]||''),xs[col],ys[r]+2);
  }
  const left=await loadImg(localStorage.getItem(PHOTO_LEFT));
