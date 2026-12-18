@@ -183,6 +183,7 @@ function createPoster(){
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';
   ctx.font='bold 48px Arial';
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;ctx.fillText(String(n).padStart(2,'0'),xs[col],ys[row]+2);});
+  const preview=$('posterPreview');if(preview){preview.src=canvas.toDataURL('image/png');preview.style.display='block';}
   const parts=String(currentForecast.date||'').split('-');
   const dateLabel=parts.length===3?parts[2]+'/'+parts[1]+'/'+parts[0]:String(currentForecast.date||'');
   ctx.fillStyle='#111';ctx.font='bold 31px Arial';ctx.fillText(dateLabel,815,340);
@@ -207,6 +208,6 @@ function createPoster(){
   },'image/png');
  };
  template.onerror=()=>alert('No se pudo cargar la plantilla original. Comprueba la conexión e inténtalo otra vez.');
- template.src='./file_00000000d15081f5920af22809da0299.png?v=1';
+ template.src='./file_00000000d15081f5920af22809da0299.png?v=2';
 }
 $('sharePoster').onclick=createPoster;
