@@ -105,31 +105,33 @@ async function installExcelHistory(){
  const status=$('historyStatus');
  if(localStorage.getItem('ddf-history-source')===EXCEL_HISTORY_VERSION){if(status)status.textContent='Historial Excel instalado correctamente: '+db.draws.length.toLocaleString('es-ES')+' resultados.';return;}
  if(status)status.textContent='Comprobando e instalando el historial completo de Florida…';
- const response=await fetch('./history-data.csv.gz');
- if(!response.ok)throw new Error('No se encontró history-data.csv.gz');
- if(!('DecompressionStream' in window))throw new Error('Este navegador no permite importar el historial comprimido.');
+ const response=await fetch(new URL('./history-data.csv.gz',document.baseURI),{cache:'no-store'});
+ if(!response.ok)throw new Error('El archivo del historial respondió HTTP '+response.status+'.');
+ if(!('DecompressionStream' in window))throw new Error('Chrome no ofrece descompresión GZIP en esta versión.');
  const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
  const csv=await new Response(stream).text();
  const imported=[];
- for(const line of csv.trim().split(/\n+/)){
-  const p=line.split(',');
-  if(p.length!==3||!/^\d{4}-\d{2}-\d{2}$/.test(p[0])||!/^\d{3}$/.test(p[2]))continue;
-  const draw=p[1]==='D'?'tarde':p[1]==='N'?'noche':null;
-  if(draw)imported.push({date:p[0],draw,result:p[2]});
+ for(const line of csv.trim().split(/\r?\n+/)){
+  const p=line.replace(/^\uFEFF/,'').split(',');
+  if(p.length<3||!/^\d{4}-\d{2}-\d{2}$/.test((p[0]||'').trim())||!/^\d{3}$/.test((p[2]||'').trim()))continue;
+  const draw=(p[1]||'').trim()==='D'?'tarde':(p[1]||'').trim()==='N'?'noche':null;
+  if(draw)imported.push({date:p[0].trim(),draw,result:p[2].trim()});
  }
- if(imported.length!==12165)throw new Error('El historial importado no está completo: '+imported.length+' de 12165 registros.');
- db={draws:imported,evaluations:[]};
+ if(!imported.length)throw new Error('El archivo se descargó, pero no contiene filas reconocibles. Revisa el formato del CSV.');
+ const merged=new Map();
+ for(const x of [...imported,...db.draws])merged.set(x.date+'|'+x.draw,{...x});
+ db.draws=[...merged.values()];
  db.draws.sort((a,b)=>(a.date+a.draw).localeCompare(b.date+b.draw));
  saveDB();
  localStorage.setItem('ddf-history-source',EXCEL_HISTORY_VERSION);
  renderRecent();renderStats();
- const message='Historial Excel instalado: 12.163 resultados originales más los dos resultados del 16 de diciembre. La base anterior fue sustituida.';
+ const message='Historial histórico cargado correctamente: '+imported.length.toLocaleString('es-ES')+' sorteos importados. Se conservaron tus resultados y evaluaciones locales.';
  if(status)status.textContent=message;
  $('output').textContent=message;
  $('forecastOutput').textContent='Historial actualizado. Ya puedes generar un pronóstico.';
  $('backtestOutput').textContent='Historial Excel instalado. Ejecuta la prueba histórica.';
 }
-installExcelHistory().catch(err=>{console.error('No se pudo instalar el historial Excel:',err);const msg='No se pudo instalar el historial Excel: '+(err&&err.message?err.message:String(err));const status=$('historyStatus');if(status)status.textContent=msg;$('output').textContent=msg;});
+installExcelHistory().catch(err=>{console.error('No se pudo instalar el historial Excel:',err);const msg='No se pudo instalar el historial histórico: '+(err&&err.message?err.message:String(err));const status=$('historyStatus');if(status)status.textContent=msg;$('output').textContent=msg;});
 window.addEventListener('online',()=>installExcelHistory().catch(()=>{}));
 
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
@@ -184,8 +186,8 @@ function createPoster(){
   // Centros reales de las 25 bolas de la plantilla original 1404 x 1536.
   const xs=[369,542,715,888,1063],ys=[547,694,838,984,1132];
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#080808';
-  ctx.font='900 56px Arial Black, Arial, sans-serif';
-  ctx.lineWidth=1.5;ctx.strokeStyle='#080808';
+  ctx.font='900 68px Arial Black, Arial, sans-serif';
+  ctx.lineWidth=2.4;ctx.strokeStyle='#080808';
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,xs[col],ys[row]);ctx.fillText(label,xs[col],ys[row]);});
   const parts=String(currentForecast.date||'').split('-');
   const dateLabel=parts.length===3?parts[2]+'/'+parts[1]+'/'+parts[0]:String(currentForecast.date||'');
