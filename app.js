@@ -188,7 +188,7 @@ function createPoster(){
   // Centrar la fecha directamente en el espacio blanco original de la plantilla.
   // Centro medido del campo: x=816, y=341. No dibujar un rectángulo adicional.
   ctx.save();ctx.fillStyle='#111';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='bold 36px Arial';ctx.fillText(dateLabel,816,341);ctx.restore();
+  ctx.font='bold 36px Arial';ctx.fillText(dateLabel,836,348);ctx.restore();
   const preview=$('posterPreview');if(preview){preview.src=canvas.toDataURL('image/png');preview.style.display='block';}
   canvas.toBlob(async blob=>{
    if(!blob){alert('No se pudo crear la imagen.');return;}
