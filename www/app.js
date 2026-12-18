@@ -105,7 +105,7 @@ async function installExcelHistory(){
  const status=$('historyStatus');
  if(localStorage.getItem('ddf-history-source')===EXCEL_HISTORY_VERSION){if(status)status.textContent='Historial Excel instalado correctamente: '+db.draws.length.toLocaleString('es-ES')+' resultados.';return;}
  if(status)status.textContent='Comprobando e instalando el historial completo de Florida…';
- const response=await fetch('./www/history-data.csv.gz');
+ const response=await fetch('./history-data.csv.gz');
  if(!response.ok)throw new Error('No se encontró history-data.csv.gz');
  if(!('DecompressionStream' in window))throw new Error('Este navegador no permite importar el historial comprimido.');
  const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
