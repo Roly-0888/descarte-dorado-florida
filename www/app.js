@@ -184,14 +184,14 @@ function createPoster(){
   const canvas=document.createElement('canvas');canvas.width=template.naturalWidth;canvas.height=template.naturalHeight;
   const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
   // Centros reales de las 25 bolas de la plantilla original 1404 x 1536.
-  const xs=[369,542,715,888,1063],ys=[547,694,838,984,1132];
+  const xs=[308,452,596,740,884],ys=[454,581,716,845,974];
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#080808';
-  ctx.font='900 68px Arial Black, Arial, sans-serif';
+  ctx.font='bold 48px Arial';
   ctx.lineWidth=2.4;ctx.strokeStyle='#080808';
-  currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,xs[col],ys[row]);ctx.fillText(label,xs[col],ys[row]);});
+  currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.fillText(label,xs[col],ys[row]+2);});
   const dateParts=String(currentForecast.date||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
   const dateLabel=dateParts?dateParts[3]+'/'+dateParts[2]+'/'+dateParts[1]:String(currentForecast.date||'');
-  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';ctx.font='900 36px Arial, sans-serif';ctx.fillText(dateLabel,979,340,390);ctx.restore();
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';ctx.font='bold 36px Arial';ctx.fillText(dateLabel,816,341);ctx.restore();
   canvas.toBlob(async blob=>{
    if(!blob){status.textContent='No se pudo crear la imagen.';return;}
    const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
