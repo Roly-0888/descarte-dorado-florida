@@ -172,41 +172,52 @@ function datePlus(date,days){const d=new Date(date+'T12:00:00');d.setDate(d.getD
 function makeForecast(){const src=$('forecastSource').value,history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('forecastOutput').textContent='Necesitamos al menos 5 resultados de ese horario. Guarda o importa resultados primero.';return;}const targetDraw=src==='tarde'?'noche':'tarde';const c=calc(history,targetDraw);const nums=c.survivorsD.flatMap(d=>c.survivorsT.map(t=>String(d)+String(t)));const target=src==='tarde'?'NOCHE':'TARDE';const time=src==='tarde'?'9:45 PM':'1:30 PM';const date=src==='tarde'?today():datePlus(today(),1);currentForecast={nums,target,time,date,decenas:c.survivorsD,terminales:c.survivorsT};$('forecastOutput').innerHTML='<p><b>'+target+' · '+time+'</b> · '+date+'</p><p>Decenas que quedan: <span class="gold">'+c.survivorsD.map(rangeLabel).join(' · ')+'</span></p><p>Terminales que quedan: <span class="gold">'+c.survivorsT.join(' · ')+'</span></p><div class="forecast-grid">'+nums.map(n=>'<span>'+n+'</span>').join('')+'</div><p class="muted">Método aplicado: '+c.method+'. Cruce de las 5 decenas restantes con los 5 terminales restantes: 25 números. Base: '+c.count+' resultados del horario de referencia.</p>';}
 $('makeForecast').onclick=makeForecast;
 function roundedRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+let pendingPosterFile=null;
 function createPoster(){
  if(!currentForecast||!Array.isArray(currentForecast.nums)||currentForecast.nums.length!==25){alert('Primero genera un pronóstico válido de exactamente 25 números.');return;}
+ const status=$('posterShareStatus');
+ status.textContent='Preparando la plantilla…';
  const template=new Image();
- template.onload=async()=>{
+ template.onload=()=>{
   const canvas=document.createElement('canvas');canvas.width=template.naturalWidth;canvas.height=template.naturalHeight;
   const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
-  // Coordenadas medidas sobre la plantilla original 1199 x 1312.
-  const xs=[368,542,713,888,1061],ys=[542,709,874,1040,1207];
+  // Centros reales de las 25 bolas de la plantilla original 1404 x 1536.
+  const xs=[369,542,715,888,1063],ys=[547,694,838,984,1132];
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';
   ctx.font='bold 48px Arial';
-  currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;ctx.fillText(String(n).padStart(2,'0'),xs[col],ys[row]+2);});
+  currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;ctx.fillText(String(n).padStart(2,'0'),xs[col],ys[row]);});
   const parts=String(currentForecast.date||'').split('-');
   const dateLabel=parts.length===3?parts[2]+'/'+parts[1]+'/'+parts[0]:String(currentForecast.date||'');
   ctx.fillStyle='#111';ctx.font='bold 31px Arial';ctx.fillText(dateLabel,815,340);
   canvas.toBlob(async blob=>{
-   if(!blob){alert('No se pudo crear la imagen.');return;}
+   if(!blob){status.textContent='No se pudo crear la imagen.';return;}
    const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
-   const native=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform();
-   const plugins=window.Capacitor&&window.Capacitor.Plugins;
-   if(native&&plugins&&plugins.Filesystem){
+   pendingPosterFile=new File([blob],fileName,{type:'image/png'});
+   status.innerHTML='<p>La imagen está lista. Pulsa ahora el botón para abrir el menú de Android y elegir WhatsApp.</p><button class="btn primary" id="sharePosterNow" style="width:100%;margin-top:8px">Compartir imagen</button><button class="btn" id="savePosterNow" style="width:100%;margin-top:8px">Guardar en Descargas</button>';
+   $('sharePosterNow').onclick=async()=>{
+    if(!pendingPosterFile)return;
+    if(!navigator.share){status.textContent='Este navegador no permite compartir archivos directamente. Guarda la imagen y usa Compartir desde Descargas.';return;}
+    if(navigator.canShare&&!navigator.canShare({files:[pendingPosterFile]})){status.textContent='Este navegador no admite compartir archivos desde la aplicación. Usa Guardar en Descargas y luego Compartir desde el visor.';return;}
     try{
-     const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
-     const saved=await plugins.Filesystem.writeFile({path:'Descarte Dorado/'+fileName,data:base64,directory:'DOCUMENTS',recursive:true});
-     if(plugins.Share){try{await plugins.Share.share({title:'Pronóstico Florida · Mentes Maestras',text:'Pronóstico Florida · '+currentForecast.target,files:[saved.uri],dialogTitle:'Compartir pronóstico'});alert('Plantilla original Mentes Maestras creada, guardada y lista para compartir.');}catch(e){alert('La imagen quedó guardada en Documentos/Descarte Dorado, pero no se abrió el menú para compartir.');}}
-     else alert('Plantilla original Mentes Maestras creada y guardada en Documentos/Descarte Dorado.');
-     return;
-    }catch(e){console.error('No se pudo guardar con el almacenamiento Android',e);alert('Android no permitió guardar la imagen en Documentos. Se intentará descargarla.');}
-   }
-   const file=new File([blob],fileName,{type:'image/png'});
-   if(navigator.share){try{await navigator.share({files:[file],title:'Pronóstico Florida · Mentes Maestras',text:'Pronóstico Florida · '+currentForecast.target+' · '+currentForecast.date});return;}catch(e){if(e.name==='AbortError')return;console.warn('No se pudo abrir el menú de compartir:',e);}}
-   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
-   alert('Imagen original Mentes Maestras creada. Si no aparece en Descargas, usa el menú Compartir del teléfono.');
+     const sharing=navigator.share({files:[pendingPosterFile],title:'Pronóstico Florida · Mentes Maestras',text:'Pronóstico Florida · '+currentForecast.target+' · '+currentForecast.date});
+     await sharing;
+     status.textContent='Se abrió el menú para compartir. Selecciona WhatsApp.';
+    }catch(e){
+     if(e&&e.name==='AbortError'){status.textContent='Se canceló el menú de compartir. Puedes volver a pulsar Compartir imagen.';return;}
+     console.error('Error al compartir la imagen:',e);
+     status.textContent='Android no pudo abrir el menú de compartir. Prueba Guardar en Descargas y compartir desde el visor de imágenes.';
+    }
+   };
+   $('savePosterNow').onclick=()=>{
+    if(!pendingPosterFile)return;
+    const url=URL.createObjectURL(pendingPosterFile),a=document.createElement('a');
+    a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+    status.textContent='Imagen guardada en Descargas. Abre el archivo y pulsa el icono Compartir.';
+   };
   },'image/png');
  };
- template.onerror=()=>alert('No se pudo cargar la plantilla original. Comprueba la conexión e inténtalo otra vez.');
+ template.onerror=()=>{status.textContent='No se pudo cargar la plantilla original. Comprueba la conexión e inténtalo otra vez.';};
  template.src='./file_00000000d15081f5920af22809da0299.png?v=1';
 }
 $('sharePoster').onclick=createPoster;
