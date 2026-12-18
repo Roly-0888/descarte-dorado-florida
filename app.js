@@ -188,7 +188,7 @@ function createPoster(){
   // Fecha centrada en el campo blanco de la plantilla original (1199 x 1312).
   // Centro visual del campo: x=817, y=341. Tamaño legible sin tocar el rótulo.
   ctx.save();ctx.fillStyle='#111';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='bold 44px Arial';ctx.fillText(dateLabel,817,341);ctx.restore();
+  ctx.font='900 66px Arial Black, Arial, sans-serif';ctx.lineWidth=2;ctx.strokeStyle='#111';ctx.strokeText(dateLabel,794,346,560);ctx.fillText(dateLabel,794,346,560);ctx.restore();
   const preview=$('posterPreview');if(preview){preview.src=canvas.toDataURL('image/png');preview.style.display='block';}
   canvas.toBlob(async blob=>{
    if(!blob){alert('No se pudo crear la imagen.');return;}
@@ -211,6 +211,6 @@ function createPoster(){
   },'image/png');
  };
  template.onerror=()=>alert('No se pudo cargar la plantilla original. Comprueba la conexión e inténtalo otra vez.');
- template.src='./file_00000000d15081f5920af22809da0299.png?v=2';
+ template.src='./file_00000000d15081f5920af22809da0299.png?v=3';
 }
 $('sharePoster').onclick=createPoster;
