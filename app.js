@@ -184,11 +184,11 @@ function createPoster(){
   ctx.font='bold 48px Arial';
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;ctx.fillText(String(n).padStart(2,'0'),xs[col],ys[row]+2);});
   const parts=String(currentForecast.date||today()).split('-');
-  const dateLabel=parts.length===3?parts[2]+'/'+parts[1]+'/'+parts[0]:String(currentForecast.date||today());
-  // Centrar la fecha directamente en el espacio blanco original de la plantilla.
-  // Centro medido del campo blanco de fecha en la plantilla 1199 x 1312: x=830, y=341. No dibujar un rectángulo adicional.
+  const dateLabel=parts.length===3?parts[2]+'-'+parts[1]+'-'+parts[0]:String(currentForecast.date||today());
+  // Fecha centrada en el campo blanco de la plantilla original (1199 x 1312).
+  // Centro visual del campo: x=817, y=341. Tamaño legible sin tocar el rótulo.
   ctx.save();ctx.fillStyle='#111';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='bold 36px Arial';ctx.fillText(dateLabel,980,408);ctx.restore();
+  ctx.font='bold 44px Arial';ctx.fillText(dateLabel,817,341);ctx.restore();
   const preview=$('posterPreview');if(preview){preview.src=canvas.toDataURL('image/png');preview.style.display='block';}
   canvas.toBlob(async blob=>{
    if(!blob){alert('No se pudo crear la imagen.');return;}
