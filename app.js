@@ -2,7 +2,7 @@ const KEY='ddf-data-v1';
 const $=id=>document.getElementById(id);
 let db=JSON.parse(localStorage.getItem(KEY)||'{"draws":[],"evaluations":[]}');
 const saveDB=()=>localStorage.setItem(KEY,JSON.stringify(db));
-const today=()=>new Date().toLocaleDateString('en-CA');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 $('date').value=today();
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));['results','discard','forecast','stats','backtest'].forEach(id=>$(id).classList.toggle('hidden',id!==b.dataset.tab));if(b.dataset.tab==='stats')renderStats();if(b.dataset.tab==='backtest')$('backtestOutput').textContent='Selecciona el horario y ejecuta la prueba.';}));
 function addDraw(date,draw,result){result=String(result).trim();if(!/^\d{3}$/.test(result))return false;if(db.draws.some(x=>x.date===date&&x.draw===draw&&x.result===result))return false;db.draws.push({date,draw,result,created:Date.now()});db.draws.sort((a,b)=>(a.date+a.draw).localeCompare(b.date+b.draw));saveDB();return true;}
@@ -183,10 +183,12 @@ function createPoster(){
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';
   ctx.font='bold 48px Arial';
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;ctx.fillText(String(n).padStart(2,'0'),xs[col],ys[row]+2);});
+  const parts=String(currentForecast.date||today()).split('-');
+  const dateLabel=parts.length===3?parts[2]+'/'+parts[1]+'/'+parts[0]:String(currentForecast.date||today());
+  // Dibujar la fecha antes de generar tanto la vista previa como el archivo final.
+  ctx.save();ctx.fillStyle='#fff';roundedRect(ctx,704,307,225,62,12);ctx.fill();
+  ctx.fillStyle='#111';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 34px Arial';ctx.fillText(dateLabel,816,338);ctx.restore();
   const preview=$('posterPreview');if(preview){preview.src=canvas.toDataURL('image/png');preview.style.display='block';}
-  const parts=String(currentForecast.date||'').split('-');
-  const dateLabel=parts.length===3?parts[2]+'/'+parts[1]+'/'+parts[0]:String(currentForecast.date||'');
-  ctx.fillStyle='#111';ctx.font='bold 31px Arial';ctx.fillText(dateLabel,815,340);
   canvas.toBlob(async blob=>{
    if(!blob){alert('No se pudo crear la imagen.');return;}
    const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
