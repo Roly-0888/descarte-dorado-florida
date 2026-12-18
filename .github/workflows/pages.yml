@@ -19,6 +19,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Bundle native sharing bridge
+        run: npx --yes esbuild@0.24.2 native-share-entry.js --bundle --format=iife --target=es2020 --outfile=www/native-share.bundle.js
       - name: Prepare historical CSV for web
         run: |
           gzip -dc www/history-data.csv.gz > www/history-data.csv
