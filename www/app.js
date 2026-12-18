@@ -179,7 +179,7 @@ function createPoster(){
   const canvas=document.createElement('canvas');canvas.width=template.naturalWidth;canvas.height=template.naturalHeight;
   const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
   // Coordenadas medidas sobre la plantilla original 1199 x 1312.
-  const xs=[308,452,596,740,884],ys=[454,581,716,845,974];
+  const xs=[368,542,713,888,1061],ys=[542,709,874,1040,1207];
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';
   ctx.font='bold 48px Arial';
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;ctx.fillText(String(n).padStart(2,'0'),xs[col],ys[row]+2);});
@@ -201,7 +201,7 @@ function createPoster(){
     }catch(e){console.error('No se pudo guardar con el almacenamiento Android',e);alert('Android no permitió guardar la imagen en Documentos. Se intentará descargarla.');}
    }
    const file=new File([blob],fileName,{type:'image/png'});
-   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Pronóstico Florida · Mentes Maestras'});return;}catch(e){if(e.name==='AbortError')return;}}
+   if(navigator.share){try{await navigator.share({files:[file],title:'Pronóstico Florida · Mentes Maestras',text:'Pronóstico Florida · '+currentForecast.target+' · '+currentForecast.date});return;}catch(e){if(e.name==='AbortError')return;console.warn('No se pudo abrir el menú de compartir:',e);}}
    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
    alert('Imagen original Mentes Maestras creada. Si no aparece en Descargas, usa el menú Compartir del teléfono.');
   },'image/png');
