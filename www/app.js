@@ -183,9 +183,10 @@ function createPoster(){
   const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
   // Centros reales de las 25 bolas de la plantilla original 1404 x 1536.
   const xs=[369,542,715,888,1063],ys=[547,694,838,984,1132];
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';
-  ctx.font='bold 48px Arial';
-  currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;ctx.fillText(String(n).padStart(2,'0'),xs[col],ys[row]);});
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#080808';
+  ctx.font='900 56px Arial Black, Arial, sans-serif';
+  ctx.lineWidth=1.5;ctx.strokeStyle='#080808';
+  currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,xs[col],ys[row]);ctx.fillText(label,xs[col],ys[row]);});
   const parts=String(currentForecast.date||'').split('-');
   const dateLabel=parts.length===3?parts[2]+'/'+parts[1]+'/'+parts[0]:String(currentForecast.date||'');
   ctx.fillStyle='#111';ctx.font='bold 31px Arial';ctx.fillText(dateLabel,815,340);
