@@ -186,9 +186,9 @@ function createPoster(){
   const parts=String(currentForecast.date||today()).split('-');
   const dateLabel=parts.length===3?parts[2]+'/'+parts[1]+'/'+parts[0]:String(currentForecast.date||today());
   // Centrar la fecha directamente en el espacio blanco original de la plantilla.
-  // Centro medido del campo: x=816, y=341. No dibujar un rectángulo adicional.
+  // Centro medido del campo blanco de fecha en la plantilla 1199 x 1312: x=830, y=341. No dibujar un rectángulo adicional.
   ctx.save();ctx.fillStyle='#111';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='bold 36px Arial';ctx.fillText(dateLabel,816,341);ctx.restore();
+  ctx.font='bold 36px Arial';ctx.fillText(dateLabel,830,341);ctx.restore();
   const preview=$('posterPreview');if(preview){preview.src=canvas.toDataURL('image/png');preview.style.display='block';}
   canvas.toBlob(async blob=>{
    if(!blob){alert('No se pudo crear la imagen.');return;}
