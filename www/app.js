@@ -191,7 +191,7 @@ function createPoster(){
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,xs[col],ys[row]);ctx.fillText(label,xs[col],ys[row]);});
   const dateParts=String(currentForecast.date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const dateLabel=dateParts?dateParts[3]+'-'+dateParts[2]+'-'+dateParts[1]:String(currentForecast.date||'').replaceAll('/','-');
-  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';ctx.font='900 56px Arial Black, Arial, sans-serif';ctx.lineWidth=1.5;ctx.strokeStyle='#111';ctx.strokeText(dateLabel,930,405,600);ctx.fillText(dateLabel,930,405,600);ctx.restore();
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';ctx.font='900 42px Arial Black, Arial, sans-serif';ctx.lineWidth=1;ctx.strokeStyle='#111';ctx.strokeText(dateLabel,930,405,500);ctx.fillText(dateLabel,930,405,500);ctx.restore();
   canvas.toBlob(async blob=>{
    if(!blob){status.textContent='No se pudo crear la imagen.';return;}
    const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
