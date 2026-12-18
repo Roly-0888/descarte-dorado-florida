@@ -188,7 +188,7 @@ function createPoster(){
   // Fecha centrada en el campo blanco de la plantilla original (1199 x 1312).
   // Centro visual del campo: x=817, y=341. Tamaño legible sin tocar el rótulo.
   ctx.save();ctx.fillStyle='#111';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='900 36px Arial Black, Arial, sans-serif';ctx.lineWidth=1;ctx.strokeStyle='#111';ctx.strokeText(dateLabel,794,346,500);ctx.fillText(dateLabel,794,346,500);ctx.restore();
+  ctx.font='900 36px Arial Black, Arial, sans-serif';ctx.lineWidth=1;ctx.strokeStyle='#111';ctx.strokeText(dateLabel,804,346,500);ctx.fillText(dateLabel,804,346,500);ctx.restore();
   const preview=$('posterPreview');if(preview){preview.src=canvas.toDataURL('image/png');preview.style.display='block';}
   canvas.toBlob(async blob=>{
    if(!blob){alert('No se pudo crear la imagen.');return;}
