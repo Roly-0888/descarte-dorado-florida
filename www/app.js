@@ -197,16 +197,33 @@ function createPoster(){
    status.innerHTML='<p>La imagen está lista. Pulsa ahora el botón para abrir el menú de Android y elegir WhatsApp.</p><button class="btn primary" id="sharePosterNow" style="width:100%;margin-top:8px">Compartir imagen</button><button class="btn" id="savePosterNow" style="width:100%;margin-top:8px">Guardar en Descargas</button>';
    $('sharePosterNow').onclick=async()=>{
     if(!pendingPosterFile)return;
-    if(!navigator.share){status.textContent='Este navegador no permite compartir archivos directamente. Guarda la imagen y usa Compartir desde Descargas.';return;}
-    if(navigator.canShare&&!navigator.canShare({files:[pendingPosterFile]})){status.textContent='Este navegador no admite compartir archivos desde la aplicación. Usa Guardar en Descargas y luego Compartir desde el visor.';return;}
     try{
-     const sharing=navigator.share({files:[pendingPosterFile],title:'Pronóstico Florida · Mentes Maestras',text:'Pronóstico Florida · '+currentForecast.target+' · '+currentForecast.date});
-     await sharing;
+     const cap=window.Capacitor;
+     if(cap&&typeof cap.registerPlugin==='function'&&cap.isNativePlatform&&cap.isNativePlatform()){
+      const Filesystem=cap.registerPlugin('Filesystem');
+      const Share=cap.registerPlugin('Share');
+      const base64=await new Promise((resolve,reject)=>{
+       const reader=new FileReader();
+       reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');
+       reader.onerror=()=>reject(new Error('No se pudo preparar la imagen para Android.'));
+       reader.readAsDataURL(pendingPosterFile);
+      });
+      if(!base64)throw new Error('La imagen quedó vacía al prepararla.');
+      const saved=await Filesystem.writeFile({path:fileName,data:base64,directory:'CACHE',recursive:true});
+      const uri=saved&&saved.uri;
+      if(!uri)throw new Error('Android no devolvió la ubicación temporal de la imagen.');
+      await Share.share({title:'Pronóstico Florida · Mentes Maestras',text:'Pronóstico Florida · '+currentForecast.target+' · '+currentForecast.date,files:[uri],dialogTitle:'Compartir imagen'});
+      status.textContent='Se abrió el menú de Android. Selecciona WhatsApp.';
+      return;
+     }
+     if(!navigator.share){status.textContent='Este navegador no permite compartir archivos directamente. Guarda la imagen y usa Compartir desde Descargas.';return;}
+     if(navigator.canShare&&!navigator.canShare({files:[pendingPosterFile]})){status.textContent='Este navegador no admite compartir archivos desde la aplicación. Usa Guardar en Descargas y luego Compartir desde el visor.';return;}
+     await navigator.share({files:[pendingPosterFile],title:'Pronóstico Florida · Mentes Maestras',text:'Pronóstico Florida · '+currentForecast.target+' · '+currentForecast.date});
      status.textContent='Se abrió el menú para compartir. Selecciona WhatsApp.';
     }catch(e){
      if(e&&e.name==='AbortError'){status.textContent='Se canceló el menú de compartir. Puedes volver a pulsar Compartir imagen.';return;}
      console.error('Error al compartir la imagen:',e);
-     status.textContent='Android no pudo abrir el menú de compartir. Prueba Guardar en Descargas y compartir desde el visor de imágenes.';
+     status.textContent='Android no pudo abrir el menú de compartir. Puedes usar Guardar en Descargas como alternativa.';
     }
    };
    $('savePosterNow').onclick=()=>{
