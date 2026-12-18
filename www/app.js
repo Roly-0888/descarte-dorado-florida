@@ -189,9 +189,9 @@ function createPoster(){
   ctx.font='900 68px Arial Black, Arial, sans-serif';
   ctx.lineWidth=2.4;ctx.strokeStyle='#080808';
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,xs[col],ys[row]);ctx.fillText(label,xs[col],ys[row]);});
-  const dateParts=String(currentForecast.date||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+  const dateParts=String(currentForecast.date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const dateLabel=dateParts?dateParts[3]+'-'+dateParts[2]+'-'+dateParts[1]:String(currentForecast.date||'').replaceAll('/','-');
-  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';ctx.font='900 52px Arial, sans-serif';ctx.fillText(dateLabel,1040,405,360);ctx.restore();
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';ctx.font='900 76px Arial Black, Arial, sans-serif';ctx.fillText(dateLabel,702,405,520);ctx.restore();
   canvas.toBlob(async blob=>{
    if(!blob){status.textContent='No se pudo crear la imagen.';return;}
    const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
