@@ -185,9 +185,10 @@ function createPoster(){
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;ctx.fillText(String(n).padStart(2,'0'),xs[col],ys[row]+2);});
   const parts=String(currentForecast.date||today()).split('-');
   const dateLabel=parts.length===3?parts[2]+'/'+parts[1]+'/'+parts[0]:String(currentForecast.date||today());
-  // Dibujar la fecha antes de generar tanto la vista previa como el archivo final.
-  ctx.save();ctx.fillStyle='#fff';roundedRect(ctx,704,307,225,62,12);ctx.fill();
-  ctx.fillStyle='#111';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 34px Arial';ctx.fillText(dateLabel,816,338);ctx.restore();
+  // Centrar la fecha directamente en el espacio blanco original de la plantilla.
+  // Centro medido del campo: x=816, y=341. No dibujar un rectángulo adicional.
+  ctx.save();ctx.fillStyle='#111';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='bold 36px Arial';ctx.fillText(dateLabel,816,341);ctx.restore();
   const preview=$('posterPreview');if(preview){preview.src=canvas.toDataURL('image/png');preview.style.display='block';}
   canvas.toBlob(async blob=>{
    if(!blob){alert('No se pudo crear la imagen.');return;}
