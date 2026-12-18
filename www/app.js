@@ -199,9 +199,10 @@ function createPoster(){
     if(!pendingPosterFile)return;
     try{
      const cap=window.Capacitor;
-     if(cap&&typeof cap.registerPlugin==='function'&&cap.isNativePlatform&&cap.isNativePlatform()){
-      const Filesystem=cap.registerPlugin('Filesystem');
-      const Share=cap.registerPlugin('Share');
+     const nativeBridge=window.NativeShareBridge;
+     if(cap&&cap.isNativePlatform&&cap.isNativePlatform()&&nativeBridge&&nativeBridge.Filesystem&&nativeBridge.Share){
+      const Filesystem=nativeBridge.Filesystem;
+      const Share=nativeBridge.Share;
       const base64=await new Promise((resolve,reject)=>{
        const reader=new FileReader();
        reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');
