@@ -11,7 +11,7 @@ $('import').onclick=()=>{let tarde=0,noche=0,ignored=0;for(const line of $('bulk
 
 // COPIA DE SEGURIDAD: resultados, evaluaciones y fotografías locales.
 function makeBackup(){
- const backup={app:'Descarte Dorado Florida',formatVersion:1,createdAt:new Date().toISOString(),data:db,photos:{left:localStorage.getItem(PHOTO_LEFT)||null,right:localStorage.getItem(PHOTO_RIGHT)||null}};
+ const backup={app:'Descarte Dorado Florida',formatVersion:1,createdAt:new Date().toISOString(),data:db};
  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
  const url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='respaldo-descarte-dorado-'+today()+'.json';
@@ -25,15 +25,11 @@ $('backupFile').onchange=async e=>{
   const backup=JSON.parse(await file.text());
   if(!backup||backup.app!=='Descarte Dorado Florida'||backup.formatVersion!==1||!backup.data||!Array.isArray(backup.data.draws)||!Array.isArray(backup.data.evaluations))throw new Error('El archivo no tiene el formato de una copia válida de Descarte Dorado Florida.');
   if(!confirm('Se encontraron '+backup.data.draws.length+' resultados y '+backup.data.evaluations.length+' evaluaciones. Al restaurar, estos datos reemplazarán los datos actuales de esta instalación. ¿Deseas continuar?'))return;
-  const oldDB=localStorage.getItem(KEY),oldLeft=localStorage.getItem(PHOTO_LEFT),oldRight=localStorage.getItem(PHOTO_RIGHT);
+  const oldDB=localStorage.getItem(KEY);
   try{
    localStorage.setItem(KEY,JSON.stringify(backup.data));
-   if(backup.photos&&backup.photos.left)localStorage.setItem(PHOTO_LEFT,backup.photos.left);else localStorage.removeItem(PHOTO_LEFT);
-   if(backup.photos&&backup.photos.right)localStorage.setItem(PHOTO_RIGHT,backup.photos.right);else localStorage.removeItem(PHOTO_RIGHT);
   }catch(err){
    if(oldDB===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,oldDB);
-   if(oldLeft===null)localStorage.removeItem(PHOTO_LEFT);else localStorage.setItem(PHOTO_LEFT,oldLeft);
-   if(oldRight===null)localStorage.removeItem(PHOTO_RIGHT);else localStorage.setItem(PHOTO_RIGHT,oldRight);
    throw err;
   }
   db=backup.data;renderRecent();renderStats();$('backtestOutput').textContent='Copia restaurada. Ejecuta la prueba histórica cuando quieras.';$('output').textContent='Copia restaurada.';$('forecastOutput').textContent='Copia restaurada. Genera un nuevo pronóstico cuando quieras.';
@@ -171,63 +167,58 @@ function compareDiscardMethods(){
  $('backtestOutput').innerHTML='<p><b>COMPARACIÓN DE MÉTODOS · FLORIDA '+label+'</b></p><p>Prueba común: '+results[0].n.toLocaleString('es-ES')+' sorteos evaluados después de los primeros 100 resultados. Cada método usa solo datos anteriores a cada sorteo.</p><div style="overflow-x:auto"><table><thead><tr><th>Método</th><th>Decenas</th><th>Terminales</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="muted">Referencia aleatoria: 50% de acierto en cada categoría al descartar cinco de diez cifras. El método fijo utiliza exactamente las selecciones autorizadas para Día o Noche. Las comparaciones son retrospectivas y no garantizan resultados futuros.</p>';
 }
 // PRONÓSTICO FLORIDA: combina 5 decenas supervivientes x 5 terminales supervivientes.
-const PHOTO_LEFT='ddf-photo-left',PHOTO_RIGHT='ddf-photo-right';
 let currentForecast=null;
-function compressPhoto(file,key){if(!file||!file.type.startsWith('image/'))return;const reader=new FileReader();reader.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),scale=Math.min(1,700/Math.max(im.width,im.height));c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);try{localStorage.setItem(key,c.toDataURL('image/jpeg',.78));alert('Fotografía guardada en este teléfono.');}catch(e){alert('La imagen es demasiado grande. Elige una foto más pequeña.');}};im.src=reader.result;};reader.readAsDataURL(file);}
-$('leftPhoto').onchange=e=>compressPhoto(e.target.files[0],PHOTO_LEFT);
-$('rightPhoto').onchange=e=>compressPhoto(e.target.files[0],PHOTO_RIGHT);
 function datePlus(date,days){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10);}
 function makeForecast(){const src=$('forecastSource').value,history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('forecastOutput').textContent='Necesitamos al menos 5 resultados de ese horario. Guarda o importa resultados primero.';return;}const targetDraw=src==='tarde'?'noche':'tarde';const c=calc(history,targetDraw);const nums=c.survivorsD.flatMap(d=>c.survivorsT.map(t=>String(d)+String(t)));const target=src==='tarde'?'NOCHE':'TARDE';const time=src==='tarde'?'9:45 PM':'1:30 PM';const date=src==='tarde'?today():datePlus(today(),1);currentForecast={nums,target,time,date,decenas:c.survivorsD,terminales:c.survivorsT};$('forecastOutput').innerHTML='<p><b>'+target+' · '+time+'</b> · '+date+'</p><p>Decenas que quedan: <span class="gold">'+c.survivorsD.map(rangeLabel).join(' · ')+'</span></p><p>Terminales que quedan: <span class="gold">'+c.survivorsT.join(' · ')+'</span></p><div class="forecast-grid">'+nums.map(n=>'<span>'+n+'</span>').join('')+'</div><p class="muted">Método aplicado: '+c.method+'. Cruce de las 5 decenas restantes con los 5 terminales restantes: 25 números. Base: '+c.count+' resultados del horario de referencia.</p>';}
 $('makeForecast').onclick=makeForecast;
-function roundedImage(ctx,img,x,y,size){ctx.save();ctx.beginPath();ctx.arc(x+size/2,y+size/2,size/2,0,Math.PI*2);ctx.clip();const s=Math.max(size/img.width,size/img.height),w=img.width*s,h=img.height*s;ctx.drawImage(img,x+(size-w)/2,y+(size-h)/2,w,h);ctx.restore();ctx.strokeStyle='#d8ad45';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x+size/2,y+size/2,size/2,0,Math.PI*2);ctx.stroke();}
-function loadImg(data){return new Promise(resolve=>{if(!data)return resolve(null);const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>resolve(null);im.src=data;});}
-async function createPoster(){
+function roundedRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function createPoster(){
  if(!currentForecast||!Array.isArray(currentForecast.nums)||currentForecast.nums.length!==25){alert('Primero genera un pronóstico válido de exactamente 25 números.');return;}
- const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=1200;
+ const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=1500;
  const ctx=canvas.getContext('2d');
- const bg=ctx.createLinearGradient(0,0,1000,1200);bg.addColorStop(0,'#080808');bg.addColorStop(1,'#191307');ctx.fillStyle=bg;ctx.fillRect(0,0,1000,1200);
- ctx.strokeStyle='#d8ad45';ctx.lineWidth=8;ctx.strokeRect(24,24,952,1152);
+ const bg=ctx.createLinearGradient(0,0,1000,1500);bg.addColorStop(0,'#050505');bg.addColorStop(.55,'#171006');bg.addColorStop(1,'#050505');ctx.fillStyle=bg;ctx.fillRect(0,0,1000,1500);
+ ctx.strokeStyle='#d8ad45';ctx.lineWidth=8;ctx.strokeRect(24,24,952,1452);
+ ctx.strokeStyle='#8d6823';ctx.lineWidth=2;ctx.strokeRect(42,42,916,1416);
+ const gold=ctx.createLinearGradient(0,0,1000,0);gold.addColorStop(0,'#8d5e12');gold.addColorStop(.5,'#ffe18a');gold.addColorStop(1,'#9a6b1d');
  ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.fillStyle='#f2c75c';ctx.font='bold 62px Arial';ctx.fillText('DESCARTE DORADO',500,105);
- ctx.fillStyle='#f8f1df';ctx.font='bold 34px Arial';ctx.fillText('FLORIDA · PRONÓSTICO 5 × 5',500,170);
- const dateParts=String(currentForecast.date||'').split('-');
- const dateLabel=dateParts.length===3?dateParts[2]+'/'+dateParts[1]+'/'+dateParts[0]:currentForecast.date;
- ctx.fillStyle='#f8d66c';ctx.font='bold 32px Arial';
- ctx.fillText(currentForecast.target+' · '+currentForecast.time+' · '+dateLabel,500,245);
- const left=95,top=330,cellW=162,cellH=112,gapX=18,gapY=17;
- ctx.font='bold 43px Arial';
+ ctx.fillStyle=gold;ctx.font='bold 42px Georgia';ctx.fillText('✦  MENTES MAESTRAS  ✦',500,105);
+ ctx.fillStyle='#f7d77e';ctx.font='bold 76px Georgia';ctx.shadowColor='#d8ad45';ctx.shadowBlur=16;ctx.fillText('FLORIDA',500,215);ctx.shadowBlur=0;
+ ctx.fillStyle='#f8f1df';ctx.font='bold 48px Georgia';ctx.fillText('PRONÓSTICO 5 × 5',500,285);
+ ctx.strokeStyle='#d8ad45';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(120,340);ctx.lineTo(880,340);ctx.stroke();
+ roundedRect(ctx,125,370,750,88,34);ctx.fillStyle='#100d07';ctx.fill();ctx.strokeStyle='#d8ad45';ctx.lineWidth=4;ctx.stroke();
+ ctx.fillStyle='#f8d66c';ctx.font='bold 29px Georgia';ctx.textAlign='left';ctx.fillText('FECHA DEL SORTEO:',160,414);
+ ctx.fillStyle='#fff';ctx.font='bold 31px Arial';ctx.textAlign='right';
+ const dateParts=String(currentForecast.date||'').split('-');const dateLabel=dateParts.length===3?dateParts[2]+'/'+dateParts[1]+'/'+dateParts[0]:currentForecast.date;
+ ctx.fillText(dateLabel,835,414);
+ ctx.textAlign='center';ctx.fillStyle='#e7c46b';ctx.font='bold 27px Arial';ctx.fillText('FLORIDA  ·  '+currentForecast.target+'  ·  '+currentForecast.time,500,505);
+ const left=112,top=570,size=132,gapX=38,gapY=28;
  currentForecast.nums.forEach((n,i)=>{
-  const row=Math.floor(i/5),col=i%5,x=left+col*(cellW+gapX),y=top+row*(cellH+gapY);
-  ctx.fillStyle='#17130a';ctx.fillRect(x,y,cellW,cellH);
-  ctx.strokeStyle='#d8ad45';ctx.lineWidth=3;ctx.strokeRect(x,y,cellW,cellH);
-  ctx.fillStyle='#f8d66c';ctx.fillText(String(n).padStart(2,'0'),x+cellW/2,y+cellH/2);
+  const row=Math.floor(i/5),col=i%5,cx=left+col*(size+gapX)+size/2,cy=top+row*(size+gapY)+size/2;
+  const shine=ctx.createRadialGradient(cx-25,cy-30,5,cx,cy,size/1.5);shine.addColorStop(0,'#ffffff');shine.addColorStop(.78,'#f2f0e9');shine.addColorStop(1,'#c8c5bb');
+  ctx.beginPath();ctx.arc(cx,cy,size/2,0,Math.PI*2);ctx.fillStyle=shine;ctx.fill();ctx.strokeStyle='#d8ad45';ctx.lineWidth=8;ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,size/2-9,0,Math.PI*2);ctx.strokeStyle='#fff1b5';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#101010';ctx.font='bold 48px Arial';ctx.textAlign='center';ctx.fillText(String(n).padStart(2,'0'),cx,cy+2);
  });
- const leftPhoto=await loadImg(localStorage.getItem(PHOTO_LEFT));
- const rightPhoto=await loadImg(localStorage.getItem(PHOTO_RIGHT));
- if(leftPhoto)roundedImage(ctx,leftPhoto,180,1030,105);
- if(rightPhoto)roundedImage(ctx,rightPhoto,715,1030,105);
- ctx.fillStyle='#b9b1a0';ctx.font='bold 22px Arial';ctx.fillText('25 NÚMEROS · CRUCE DE 5 DECENAS × 5 TERMINALES',500,1120);
- const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
- if(!blob){alert('No se pudo crear la imagen.');return;}
- const fileName='pronostico-florida-'+currentForecast.date+'.png';
- const native=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform();
- const plugins=window.Capacitor&&window.Capacitor.Plugins;
- if(native&&plugins&&plugins.Filesystem){
-  try{
-   const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
-   const saved=await plugins.Filesystem.writeFile({path:'Descarte Dorado/'+fileName,data:base64,directory:'DOCUMENTS',recursive:true});
-   if(plugins.Share){
-    try{await plugins.Share.share({title:'Pronóstico Florida',text:'Pronóstico Florida · '+currentForecast.target,files:[saved.uri],dialogTitle:'Compartir pronóstico'});alert('Imagen 5×5 creada, guardada en Documentos/Descarte Dorado y lista para compartir.');}
-    catch(e){alert('La imagen quedó guardada en Documentos/Descarte Dorado, pero no se abrió el menú para compartir.');}
-   }else{alert('Imagen 5×5 creada y guardada en Documentos/Descarte Dorado.');}
-   return;
-  }catch(e){console.error('No se pudo guardar con el almacenamiento Android',e);alert('Android no permitió guardar la imagen en Documentos. Se intentará descargarla.');}
- }
- const file=new File([blob],fileName,{type:'image/png'});
- if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-  try{await navigator.share({files:[file],title:'Pronóstico Florida'});return;}catch(e){if(e.name==='AbortError')return;}
- }
- const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
- alert('Imagen 5×5 creada. Si no aparece en Descargas, usa el menú Compartir del teléfono.');
+ ctx.fillStyle=gold;ctx.font='italic bold 38px Georgia';ctx.fillText('TU SUERTE ESTÁ CON NOSOTROS',500,1370);
+ ctx.fillStyle='#f7d77e';ctx.font='bold 43px Georgia';ctx.fillText('MENTES MAESTRAS',500,1430);
+ canvas.toBlob(async blob=>{
+  if(!blob){alert('No se pudo crear la imagen.');return;}
+  const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
+  const native=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform();
+  const plugins=window.Capacitor&&window.Capacitor.Plugins;
+  if(native&&plugins&&plugins.Filesystem){
+   try{
+    const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
+    const saved=await plugins.Filesystem.writeFile({path:'Descarte Dorado/'+fileName,data:base64,directory:'DOCUMENTS',recursive:true});
+    if(plugins.Share){try{await plugins.Share.share({title:'Pronóstico Florida · Mentes Maestras',text:'Pronóstico Florida · '+currentForecast.target,files:[saved.uri],dialogTitle:'Compartir pronóstico'});alert('Plantilla Mentes Maestras creada, guardada y lista para compartir.');}catch(e){alert('La imagen quedó guardada en Documentos/Descarte Dorado, pero no se abrió el menú para compartir.');}}
+    else alert('Plantilla Mentes Maestras creada y guardada en Documentos/Descarte Dorado.');
+    return;
+   }catch(e){console.error('No se pudo guardar con el almacenamiento Android',e);alert('Android no permitió guardar la imagen en Documentos. Se intentará descargarla.');}
+  }
+  const file=new File([blob],fileName,{type:'image/png'});
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Pronóstico Florida · Mentes Maestras'});return;}catch(e){if(e.name==='AbortError')return;}}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+  alert('Imagen Mentes Maestras creada. Si no aparece en Descargas, usa el menú Compartir del teléfono.');
+ },'image/png');
 }
 $('sharePoster').onclick=createPoster;
