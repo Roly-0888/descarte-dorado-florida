@@ -174,51 +174,39 @@ $('makeForecast').onclick=makeForecast;
 function roundedRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 function createPoster(){
  if(!currentForecast||!Array.isArray(currentForecast.nums)||currentForecast.nums.length!==25){alert('Primero genera un pronóstico válido de exactamente 25 números.');return;}
- const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=1500;
- const ctx=canvas.getContext('2d');
- const bg=ctx.createLinearGradient(0,0,1000,1500);bg.addColorStop(0,'#050505');bg.addColorStop(.55,'#171006');bg.addColorStop(1,'#050505');ctx.fillStyle=bg;ctx.fillRect(0,0,1000,1500);
- ctx.strokeStyle='#d8ad45';ctx.lineWidth=8;ctx.strokeRect(24,24,952,1452);
- ctx.strokeStyle='#8d6823';ctx.lineWidth=2;ctx.strokeRect(42,42,916,1416);
- const gold=ctx.createLinearGradient(0,0,1000,0);gold.addColorStop(0,'#8d5e12');gold.addColorStop(.5,'#ffe18a');gold.addColorStop(1,'#9a6b1d');
- ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.fillStyle=gold;ctx.font='bold 42px Georgia';ctx.fillText('✦  MENTES MAESTRAS  ✦',500,105);
- ctx.fillStyle='#f7d77e';ctx.font='bold 76px Georgia';ctx.shadowColor='#d8ad45';ctx.shadowBlur=16;ctx.fillText('FLORIDA',500,215);ctx.shadowBlur=0;
- ctx.fillStyle='#f8f1df';ctx.font='bold 48px Georgia';ctx.fillText('PRONÓSTICO 5 × 5',500,285);
- ctx.strokeStyle='#d8ad45';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(120,340);ctx.lineTo(880,340);ctx.stroke();
- roundedRect(ctx,125,370,750,88,34);ctx.fillStyle='#100d07';ctx.fill();ctx.strokeStyle='#d8ad45';ctx.lineWidth=4;ctx.stroke();
- ctx.fillStyle='#f8d66c';ctx.font='bold 29px Georgia';ctx.textAlign='left';ctx.fillText('FECHA DEL SORTEO:',160,414);
- ctx.fillStyle='#fff';ctx.font='bold 31px Arial';ctx.textAlign='right';
- const dateParts=String(currentForecast.date||'').split('-');const dateLabel=dateParts.length===3?dateParts[2]+'/'+dateParts[1]+'/'+dateParts[0]:currentForecast.date;
- ctx.fillText(dateLabel,835,414);
- ctx.textAlign='center';ctx.fillStyle='#e7c46b';ctx.font='bold 27px Arial';ctx.fillText('FLORIDA  ·  '+currentForecast.target+'  ·  '+currentForecast.time,500,505);
- const left=112,top=570,size=132,gapX=38,gapY=28;
- currentForecast.nums.forEach((n,i)=>{
-  const row=Math.floor(i/5),col=i%5,cx=left+col*(size+gapX)+size/2,cy=top+row*(size+gapY)+size/2;
-  const shine=ctx.createRadialGradient(cx-25,cy-30,5,cx,cy,size/1.5);shine.addColorStop(0,'#ffffff');shine.addColorStop(.78,'#f2f0e9');shine.addColorStop(1,'#c8c5bb');
-  ctx.beginPath();ctx.arc(cx,cy,size/2,0,Math.PI*2);ctx.fillStyle=shine;ctx.fill();ctx.strokeStyle='#d8ad45';ctx.lineWidth=8;ctx.stroke();
-  ctx.beginPath();ctx.arc(cx,cy,size/2-9,0,Math.PI*2);ctx.strokeStyle='#fff1b5';ctx.lineWidth=2;ctx.stroke();
-  ctx.fillStyle='#101010';ctx.font='bold 48px Arial';ctx.textAlign='center';ctx.fillText(String(n).padStart(2,'0'),cx,cy+2);
- });
- ctx.fillStyle=gold;ctx.font='italic bold 38px Georgia';ctx.fillText('TU SUERTE ESTÁ CON NOSOTROS',500,1370);
- ctx.fillStyle='#f7d77e';ctx.font='bold 43px Georgia';ctx.fillText('MENTES MAESTRAS',500,1430);
- canvas.toBlob(async blob=>{
-  if(!blob){alert('No se pudo crear la imagen.');return;}
-  const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
-  const native=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform();
-  const plugins=window.Capacitor&&window.Capacitor.Plugins;
-  if(native&&plugins&&plugins.Filesystem){
-   try{
-    const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
-    const saved=await plugins.Filesystem.writeFile({path:'Descarte Dorado/'+fileName,data:base64,directory:'DOCUMENTS',recursive:true});
-    if(plugins.Share){try{await plugins.Share.share({title:'Pronóstico Florida · Mentes Maestras',text:'Pronóstico Florida · '+currentForecast.target,files:[saved.uri],dialogTitle:'Compartir pronóstico'});alert('Plantilla Mentes Maestras creada, guardada y lista para compartir.');}catch(e){alert('La imagen quedó guardada en Documentos/Descarte Dorado, pero no se abrió el menú para compartir.');}}
-    else alert('Plantilla Mentes Maestras creada y guardada en Documentos/Descarte Dorado.');
-    return;
-   }catch(e){console.error('No se pudo guardar con el almacenamiento Android',e);alert('Android no permitió guardar la imagen en Documentos. Se intentará descargarla.');}
-  }
-  const file=new File([blob],fileName,{type:'image/png'});
-  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Pronóstico Florida · Mentes Maestras'});return;}catch(e){if(e.name==='AbortError')return;}}
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
-  alert('Imagen Mentes Maestras creada. Si no aparece en Descargas, usa el menú Compartir del teléfono.');
- },'image/png');
+ const template=new Image();
+ template.onload=async()=>{
+  const canvas=document.createElement('canvas');canvas.width=template.naturalWidth;canvas.height=template.naturalHeight;
+  const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
+  // Coordenadas medidas sobre la plantilla original 1199 x 1312.
+  const xs=[308,452,596,740,884],ys=[454,581,716,845,974];
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';
+  ctx.font='bold 48px Arial';
+  currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;ctx.fillText(String(n).padStart(2,'0'),xs[col],ys[row]+2);});
+  const parts=String(currentForecast.date||'').split('-');
+  const dateLabel=parts.length===3?parts[2]+'/'+parts[1]+'/'+parts[0]:String(currentForecast.date||'');
+  ctx.fillStyle='#111';ctx.font='bold 31px Arial';ctx.fillText(dateLabel,815,340);
+  canvas.toBlob(async blob=>{
+   if(!blob){alert('No se pudo crear la imagen.');return;}
+   const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
+   const native=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform();
+   const plugins=window.Capacitor&&window.Capacitor.Plugins;
+   if(native&&plugins&&plugins.Filesystem){
+    try{
+     const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
+     const saved=await plugins.Filesystem.writeFile({path:'Descarte Dorado/'+fileName,data:base64,directory:'DOCUMENTS',recursive:true});
+     if(plugins.Share){try{await plugins.Share.share({title:'Pronóstico Florida · Mentes Maestras',text:'Pronóstico Florida · '+currentForecast.target,files:[saved.uri],dialogTitle:'Compartir pronóstico'});alert('Plantilla original Mentes Maestras creada, guardada y lista para compartir.');}catch(e){alert('La imagen quedó guardada en Documentos/Descarte Dorado, pero no se abrió el menú para compartir.');}}
+     else alert('Plantilla original Mentes Maestras creada y guardada en Documentos/Descarte Dorado.');
+     return;
+    }catch(e){console.error('No se pudo guardar con el almacenamiento Android',e);alert('Android no permitió guardar la imagen en Documentos. Se intentará descargarla.');}
+   }
+   const file=new File([blob],fileName,{type:'image/png'});
+   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Pronóstico Florida · Mentes Maestras'});return;}catch(e){if(e.name==='AbortError')return;}}
+   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+   alert('Imagen original Mentes Maestras creada. Si no aparece en Descargas, usa el menú Compartir del teléfono.');
+  },'image/png');
+ };
+ template.onerror=()=>alert('No se pudo cargar la plantilla original. Comprueba la conexión e inténtalo otra vez.');
+ template.src='./file_00000000d15081f5920af22809da0299.png?v=1';
 }
 $('sharePoster').onclick=createPoster;
