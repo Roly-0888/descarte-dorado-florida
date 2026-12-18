@@ -100,16 +100,14 @@ function renderStats(){
 }
 renderRecent();
 
-const EXCEL_HISTORY_VERSION='excel-2010-2026-12-16-v1';
+const EXCEL_HISTORY_VERSION='excel-2010-2026-12-16-v2';
 async function installExcelHistory(){
  const status=$('historyStatus');
  if(localStorage.getItem('ddf-history-source')===EXCEL_HISTORY_VERSION){if(status)status.textContent='Historial Excel instalado correctamente: '+db.draws.length.toLocaleString('es-ES')+' resultados.';return;}
  if(status)status.textContent='Comprobando e instalando el historial completo de Florida…';
- const response=await fetch(new URL('./history-data.csv.gz',document.baseURI),{cache:'no-store'});
+ const response=await fetch(new URL('./history-data.csv',document.baseURI),{cache:'no-store'});
  if(!response.ok)throw new Error('El archivo del historial respondió HTTP '+response.status+'.');
- if(!('DecompressionStream' in window))throw new Error('Chrome no ofrece descompresión GZIP en esta versión.');
- const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
- const csv=await new Response(stream).text();
+ const csv=await response.text();
  const imported=[];
  for(const line of csv.trim().split(/\r?\n+/)){
   const p=line.replace(/^\uFEFF/,'').split(',');
