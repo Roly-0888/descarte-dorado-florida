@@ -1,4 +1,4 @@
-const CACHE='descarte-dorado-v25';
+const CACHE='descarte-dorado-v26';
 const CORE=['./','./index.html','./app.js','./manifest.json','./www/history-data.csv.gz','./www/icon.svg','./www/descarte-dorado-icon-512.png','./file_00000000d15081f5920af22809da0299.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)));});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('descarte-dorado-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
