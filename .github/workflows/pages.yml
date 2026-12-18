@@ -19,6 +19,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Prepare historical CSV for web
+        run: |
+          gzip -dc www/history-data.csv.gz > www/history-data.csv
+          test "$(wc -l < www/history-data.csv)" -eq 12165
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
