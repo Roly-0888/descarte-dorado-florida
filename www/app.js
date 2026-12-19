@@ -184,20 +184,22 @@ function createPoster(){
   const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
   // Plantilla limpia 1404 x 1536. Coordenadas medidas sobre los centros reales.
   // No se borra ni se cubre ninguna parte del diseño original.
-  const cellX=[658,838,1016,1194,1332],cellY=[882,969,1064,1160,1257];
-  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=3;
-  ctx.font='900 42px Arial Black, Arial, sans-serif';
+  // Coordenadas medidas sobre el archivo real: 1199 x 1312 píxeles.
+  // Centros de las cinco columnas y cinco filas de la cuadrícula.
+  const cellX=[554,694,835,975,1116],cellY=[745,829,913,997,1081];
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2.5;
+  ctx.font='900 36px Arial Black, Arial, sans-serif';
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,cellX[col],cellY[row]);ctx.fillText(label,cellX[col],cellY[row]);});
   const dateParts=String(currentForecast.date||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
   const dateLabel=dateParts?dateParts[3]+'/'+dateParts[2]+'/'+dateParts[1]:String(currentForecast.date||'').replaceAll('-','/');
-  ctx.font='900 34px Arial Black, Arial, sans-serif';ctx.lineWidth=2;ctx.strokeText(dateLabel,1055,570,410);ctx.fillText(dateLabel,1055,570,410);
-  // Descartes actuales: cinco decenas y cinco terminales, en sus áreas libres.
-  const drawValues=(values,centers,y,formatter)=>{ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2;ctx.font='900 29px Arial Black, Arial, sans-serif';values.slice(0,5).forEach((v,i)=>{const label=formatter(v);ctx.strokeText(label,centers[i],y);ctx.fillText(label,centers[i],y);});ctx.restore();};
-  drawValues(currentForecast.discardDecenas||[],[760,815,870,925,980],705,v=>String(Number(v)*10).padStart(2,'0'));
-  drawValues(currentForecast.discardTerminales||[],[1160,1208,1256,1304,1352],705,v=>String(v));
-  // Firma solicitada, centrada sobre la cinta dorada inferior.
-  ctx.font='900 46px Arial Black, Arial, sans-serif';ctx.fillStyle='#3b1700';ctx.strokeStyle='#f4c45a';ctx.lineWidth=1.5;
-  ctx.strokeText('MENTE MAESTRA',900,1430);ctx.fillText('MENTE MAESTRA',900,1430);
+  ctx.font='900 29px Arial Black, Arial, sans-serif';ctx.lineWidth=2;ctx.strokeText(dateLabel,903,490,390);ctx.fillText(dateLabel,903,490,390);
+  // Cinco descartes centrados en la zona libre de cada recuadro.
+  const drawValues=(values,centers,y,formatter)=>{ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2;ctx.font='900 25px Arial Black, Arial, sans-serif';values.slice(0,5).forEach((v,i)=>{const label=formatter(v);ctx.strokeText(label,centers[i],y);ctx.fillText(label,centers[i],y);});ctx.restore();};
+  drawValues(currentForecast.discardDecenas||[],[650,700,750,800,850],602,v=>String(Number(v)*10).padStart(2,'0'));
+  drawValues(currentForecast.discardTerminales||[],[995,1032,1069,1106,1143],602,v=>String(v));
+  // Firma centrada en la cinta inferior dorada.
+  ctx.font='900 39px Arial Black, Arial, sans-serif';ctx.fillStyle='#3b1700';ctx.strokeStyle='#f4c45a';ctx.lineWidth=1.5;
+  ctx.strokeText('MENTE MAESTRA',775,1227);ctx.fillText('MENTE MAESTRA',775,1227);
   ctx.restore();
   canvas.toBlob(async blob=>{
    if(!blob){status.textContent='No se pudo crear la imagen.';return;}
