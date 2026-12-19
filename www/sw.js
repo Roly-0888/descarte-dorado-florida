@@ -1,5 +1,5 @@
-const CACHE='descarte-dorado-v39';
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./app.js','./native-share.bundle.js','./manifest.json','./history-data.csv.gz','./history-data.csv','./icon.svg','./descarte-dorado-icon-512.png','./descarte-dorado-plantilla-pronostico.png','./file_00000000d15081f5920af22809da0299.png'])));});
+const CACHE='descarte-dorado-v40';
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./app.js','./native-share.bundle.js','./manifest.json','./history-data.csv.gz','./history-data.csv','./icon.svg','./descarte-dorado-icon-512.png','./descarte-dorado-plantilla-pronostico.png','./file_00000000d15081f5920af22809da0299.png','./file_000000002b9c81f59d2845edb6ea2482.png'])));});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('descarte-dorado-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
  const req=e.request,url=new URL(req.url);
