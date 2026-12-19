@@ -240,6 +240,6 @@ function createPoster(){
   },'image/png');
  };
  template.onerror=()=>{status.textContent='No se pudo cargar la plantilla original. Comprueba la conexión e inténtalo otra vez.';};
- template.src='./descarte-dorado-plantilla-oficial.png?v=1';
+ template.src='./file_00000000d15081f5920af22809da0299.png?v=3';
 }
 $('sharePoster').onclick=createPoster;
