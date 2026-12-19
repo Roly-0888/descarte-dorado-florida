@@ -100,12 +100,12 @@ function renderStats(){
 }
 renderRecent();
 
-const EXCEL_HISTORY_VERSION='excel-2010-2026-12-16-v2';
+const EXCEL_HISTORY_VERSION='excel-2010-2026-12-16-v3';
 async function installExcelHistory(){
  const status=$('historyStatus');
- if(localStorage.getItem('ddf-history-source')===EXCEL_HISTORY_VERSION){if(status)status.textContent='Historial Excel instalado correctamente: '+db.draws.length.toLocaleString('es-ES')+' resultados.';return;}
+ if(db.draws.length>=12165){localStorage.setItem('ddf-history-source',EXCEL_HISTORY_VERSION);if(status)status.textContent='Historial Excel instalado correctamente: '+db.draws.length.toLocaleString('es-ES')+' resultados. Se conservaron los datos locales.';return;}
  if(status)status.textContent='Comprobando e instalando el historial completo de Florida…';
- const response=await fetch(new URL('./history-data.csv',document.baseURI),{cache:'no-store'});
+ const historyUrl=new URL('./history-data.csv',document.baseURI); const response=await fetch(historyUrl.href,{cache:'no-store'});
  if(!response.ok)throw new Error('El archivo del historial respondió HTTP '+response.status+'.');
  const csv=await response.text();
  const imported=[];
