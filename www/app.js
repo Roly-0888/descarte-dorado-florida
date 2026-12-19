@@ -182,13 +182,17 @@ function createPoster(){
  template.onload=()=>{
   const canvas=document.createElement('canvas');canvas.width=template.naturalWidth;canvas.height=template.naturalHeight;
   const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
-  // Coordenadas corregidas según la plantilla oficial 1404 x 1536.
-  // Se limpia el interior de las 25 casillas para eliminar los números de muestra impresos.
-  const cellX=[550,690,830,970,1110],cellY=[738,818,898,978,1058];
-  const left=[486,626,766,906,1046],top=[700,780,860,940,1020];
+  // Plantilla oficial 1404 x 1536: borrar primero los datos de muestra.
+  // Fecha: se limpia solo el espacio de texto, conservando el icono y el marco.
   ctx.save();ctx.fillStyle='#020203';
+  ctx.fillRect(835,535,445,70);
+  // Descartes: limpiar el área de números sin tapar las mirillas ni los bordes dorados.
+  ctx.fillRect(735,670,270,70);
+  ctx.fillRect(1155,670,215,70);
+  // Cuadrícula: borrar los 25 números impresos en la plantilla, dentro de cada ficha.
+  const cellX=[650,815,980,1145,1310],cellY=[860,955,1050,1145,1240];
   for(let row=0;row<5;row++)for(let col=0;col<5;col++){
-    roundedRect(ctx,left[col]+5,top[row]+5,134,72,12);ctx.fill();
+    ctx.fillRect(cellX[col]-62,cellY[row]-34,124,68);
   }
   ctx.restore();
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#080808';ctx.lineWidth=3;
@@ -196,11 +200,11 @@ function createPoster(){
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,cellX[col],cellY[row]);ctx.fillText(label,cellX[col],cellY[row]);});
   const dateParts=String(currentForecast.date||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
   const dateLabel=dateParts?dateParts[3]+'/'+dateParts[2]+'/'+dateParts[1]:String(currentForecast.date||'').replaceAll('-','/');
-  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2;ctx.font='900 38px Arial Black, Arial, sans-serif';ctx.strokeText(dateLabel,1000,480,560);ctx.fillText(dateLabel,1000,480,560);ctx.restore();
-  // Las decenas se muestran como 20, 30... y los terminales como dígitos simples.
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2;ctx.font='900 38px Arial Black, Arial, sans-serif';ctx.strokeText(dateLabel,1055,570,410);ctx.fillText(dateLabel,1055,570,410);ctx.restore();
+  // Los cinco descartes se leen del pronóstico actual, no de la plantilla.
   const drawValues=(values,centers,y,formatter)=>{ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=3;ctx.font='900 30px Arial Black, Arial, sans-serif';values.forEach((v,i)=>{const label=formatter(v);ctx.strokeText(label,centers[i],y);ctx.fillText(label,centers[i],y);});ctx.restore();};
-  drawValues(currentForecast.discardDecenas||[],[650,695,740,785,830],585,v=>String(Number(v)*10).padStart(2,'0'));
-  drawValues(currentForecast.discardTerminales||[],[1010,1045,1080,1115,1150],585,v=>String(v));
+  drawValues(currentForecast.discardDecenas||[],[760,815,870,925,980],705,v=>String(Number(v)*10).padStart(2,'0'));
+  drawValues(currentForecast.discardTerminales||[],[1180,1225,1270,1315,1360],705,v=>String(v));
   canvas.toBlob(async blob=>{
    if(!blob){status.textContent='No se pudo crear la imagen.';return;}
    const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
