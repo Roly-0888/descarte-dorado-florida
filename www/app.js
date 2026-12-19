@@ -184,7 +184,7 @@ function createPoster(){
   const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
   // Plantilla limpia 1404 x 1536. Coordenadas medidas sobre los centros reales.
   // No se borra ni se cubre ninguna parte del diseño original.
-  const cellX=[672,837,1001,1166,1315],cellY=[880,968,1057,1154,1256];
+  const cellX=[658,838,1016,1194,1332],cellY=[882,969,1064,1160,1257];
   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=3;
   ctx.font='900 42px Arial Black, Arial, sans-serif';
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,cellX[col],cellY[row]);ctx.fillText(label,cellX[col],cellY[row]);});
@@ -197,7 +197,7 @@ function createPoster(){
   drawValues(currentForecast.discardTerminales||[],[1160,1208,1256,1304,1352],705,v=>String(v));
   // Firma solicitada, centrada sobre la cinta dorada inferior.
   ctx.font='900 46px Arial Black, Arial, sans-serif';ctx.fillStyle='#3b1700';ctx.strokeStyle='#f4c45a';ctx.lineWidth=1.5;
-  ctx.strokeText('MENTE MAESTRA',900,1450);ctx.fillText('MENTE MAESTRA',900,1450);
+  ctx.strokeText('MENTE MAESTRA',900,1430);ctx.fillText('MENTE MAESTRA',900,1430);
   ctx.restore();
   canvas.toBlob(async blob=>{
    if(!blob){status.textContent='No se pudo crear la imagen.';return;}
