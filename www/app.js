@@ -173,7 +173,7 @@ function datePlus(date,days){const d=new Date(date+'T12:00:00');d.setDate(d.getD
 function makeForecast(){const src=$('forecastSource').value,history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('forecastOutput').textContent='Necesitamos al menos 5 resultados de ese horario. Guarda o importa resultados primero.';return;}const targetDraw=src==='tarde'?'noche':'tarde';const c=calc(history,targetDraw);const nums=c.survivorsD.flatMap(d=>c.survivorsT.map(t=>String(d)+String(t)));const target=src==='tarde'?'NOCHE':'TARDE';const time=src==='tarde'?'9:45 PM':'1:30 PM';const date=src==='tarde'?today():datePlus(today(),1);currentForecast={nums,target,time,date,decenas:c.survivorsD,terminales:c.survivorsT,discardDecenas:c.decenas,discardTerminales:c.terminales};$('forecastOutput').innerHTML='<p><b>'+target+' · '+time+'</b> · '+date+'</p><p>Decenas que quedan: <span class="gold">'+c.survivorsD.map(rangeLabel).join(' · ')+'</span></p><p>Terminales que quedan: <span class="gold">'+c.survivorsT.join(' · ')+'</span></p><div class="forecast-grid">'+nums.map(n=>'<span>'+n+'</span>').join('')+'</div><p class="muted">Método aplicado: '+c.method+'. Cruce de las 5 decenas restantes con los 5 terminales restantes: 25 números. Base: '+c.count+' resultados del horario de referencia.</p>';}
 $('makeForecast').onclick=makeForecast;
 function roundedRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
-let pendingPosterFile=null;
+let pendingPosterFile=null;let pendingPosterUrl=null;
 function createPoster(){
  if(!currentForecast||!Array.isArray(currentForecast.nums)||currentForecast.nums.length!==25){alert('Primero genera un pronóstico válido de exactamente 25 números.');return;}
  const status=$('posterShareStatus');
@@ -203,7 +203,10 @@ function createPoster(){
    if(!blob){status.textContent='No se pudo crear la imagen.';return;}
    const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
    pendingPosterFile=new File([blob],fileName,{type:'image/png'});
-   status.innerHTML='<p>La imagen está lista. Pulsa ahora el botón para abrir el menú de Android y elegir WhatsApp.</p><button class="btn primary" id="sharePosterNow" style="width:100%;margin-top:8px">Compartir imagen</button><button class="btn" id="savePosterNow" style="width:100%;margin-top:8px">Guardar en Descargas</button>';
+   if(pendingPosterUrl)URL.revokeObjectURL(pendingPosterUrl);
+   pendingPosterUrl=URL.createObjectURL(blob);
+   status.innerHTML='<p><b>Vista previa:</b> revisa aquí la imagen antes de compartirla.</p><img id="posterPreview" alt="Vista previa del pronóstico" style="display:block;width:100%;height:auto;max-width:560px;margin:10px auto;border:1px solid #c9a64b;border-radius:12px"><button class="btn primary" id="sharePosterNow" style="width:100%;margin-top:8px">Compartir por WhatsApp</button><button class="btn" id="savePosterNow" style="width:100%;margin-top:8px">Guardar en Descargas (opcional)</button>';
+   $('posterPreview').src=pendingPosterUrl;
    $('sharePosterNow').onclick=async()=>{
     if(!pendingPosterFile)return;
     try{
