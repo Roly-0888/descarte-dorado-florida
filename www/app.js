@@ -182,19 +182,9 @@ function createPoster(){
  template.onload=()=>{
   const canvas=document.createElement('canvas');canvas.width=template.naturalWidth;canvas.height=template.naturalHeight;
   const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
-  // Plantilla oficial 1404 x 1536: borrar primero los datos de muestra.
-  // Fecha: se limpia solo el espacio de texto, conservando el icono y el marco.
-  ctx.save();ctx.fillStyle='#020203';
-  ctx.fillRect(835,535,445,70);
-  // Descartes: limpiar el área de números sin tapar las mirillas ni los bordes dorados.
-  ctx.fillRect(735,670,270,70);
-  ctx.fillRect(1155,670,215,70);
-  // Cuadrícula: borrar los 25 números impresos en la plantilla, dentro de cada ficha.
-  const cellX=[650,815,980,1145,1310],cellY=[860,955,1050,1145,1240];
-  for(let row=0;row<5;row++)for(let col=0;col<5;col++){
-    ctx.fillRect(cellX[col]-62,cellY[row]-34,124,68);
-  }
-  ctx.restore();
+  // La plantilla oficial ya está limpia: no borrar ni cubrir ninguna zona.
+  // Centros medidos de las 25 casillas en la imagen original 1404 x 1536.
+  const cellX=[660,825,990,1155,1320],cellY=[860,955,1050,1145,1240];
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#080808';ctx.lineWidth=3;
   ctx.font='900 42px Arial Black, Arial, sans-serif';
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,cellX[col],cellY[row]);ctx.fillText(label,cellX[col],cellY[row]);});
