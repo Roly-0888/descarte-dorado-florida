@@ -100,14 +100,15 @@ function renderStats(){
 }
 renderRecent();
 
-const EXCEL_HISTORY_VERSION='excel-2010-2026-12-16-v3';
+const EXCEL_HISTORY_VERSION='excel-2010-2026-12-19-v4';
 async function installExcelHistory(){
  const status=$('historyStatus');
  if(db.draws.length>=12165){localStorage.setItem('ddf-history-source',EXCEL_HISTORY_VERSION);if(status)status.textContent='Historial Excel instalado correctamente: '+db.draws.length.toLocaleString('es-ES')+' resultados. Se conservaron los datos locales.';return;}
  if(status)status.textContent='Comprobando e instalando el historial completo de Florida…';
- const historyUrl=new URL('./history-data.csv',document.baseURI); const response=await fetch(historyUrl.href,{cache:'no-store'});
- if(!response.ok)throw new Error('El archivo del historial respondió HTTP '+response.status+'.');
- const csv=await response.text();
+ const historyUrl=new URL('./history-data.csv.gz',document.baseURI); const response=await fetch(historyUrl.href,{cache:'no-store'});
+ if(!response.ok)throw new Error('El archivo comprimido del historial respondió HTTP '+response.status+'.');
+ if(!('DecompressionStream' in window))throw new Error('Este navegador no admite descomprimir el historial. Actualiza Chrome e inténtalo otra vez.');
+ const csv=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).text();
  const imported=[];
  for(const line of csv.trim().split(/\r?\n+/)){
   const p=line.replace(/^\uFEFF/,'').split(',');
@@ -169,7 +170,7 @@ function compareDiscardMethods(){
 // PRONÓSTICO FLORIDA: combina 5 decenas supervivientes x 5 terminales supervivientes.
 let currentForecast=null;
 function datePlus(date,days){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10);}
-function makeForecast(){const src=$('forecastSource').value,history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('forecastOutput').textContent='Necesitamos al menos 5 resultados de ese horario. Guarda o importa resultados primero.';return;}const targetDraw=src==='tarde'?'noche':'tarde';const c=calc(history,targetDraw);const nums=c.survivorsD.flatMap(d=>c.survivorsT.map(t=>String(d)+String(t)));const target=src==='tarde'?'NOCHE':'TARDE';const time=src==='tarde'?'9:45 PM':'1:30 PM';const date=src==='tarde'?today():datePlus(today(),1);currentForecast={nums,target,time,date,decenas:c.survivorsD,terminales:c.survivorsT};$('forecastOutput').innerHTML='<p><b>'+target+' · '+time+'</b> · '+date+'</p><p>Decenas que quedan: <span class="gold">'+c.survivorsD.map(rangeLabel).join(' · ')+'</span></p><p>Terminales que quedan: <span class="gold">'+c.survivorsT.join(' · ')+'</span></p><div class="forecast-grid">'+nums.map(n=>'<span>'+n+'</span>').join('')+'</div><p class="muted">Método aplicado: '+c.method+'. Cruce de las 5 decenas restantes con los 5 terminales restantes: 25 números. Base: '+c.count+' resultados del horario de referencia.</p>';}
+function makeForecast(){const src=$('forecastSource').value,history=db.draws.filter(x=>x.draw===src);if(history.length<5){$('forecastOutput').textContent='Necesitamos al menos 5 resultados de ese horario. Guarda o importa resultados primero.';return;}const targetDraw=src==='tarde'?'noche':'tarde';const c=calc(history,targetDraw);const nums=c.survivorsD.flatMap(d=>c.survivorsT.map(t=>String(d)+String(t)));const target=src==='tarde'?'NOCHE':'TARDE';const time=src==='tarde'?'9:45 PM':'1:30 PM';const date=src==='tarde'?today():datePlus(today(),1);currentForecast={nums,target,time,date,decenas:c.survivorsD,terminales:c.survivorsT,discardDecenas:c.decenas,discardTerminales:c.terminales};$('forecastOutput').innerHTML='<p><b>'+target+' · '+time+'</b> · '+date+'</p><p>Decenas que quedan: <span class="gold">'+c.survivorsD.map(rangeLabel).join(' · ')+'</span></p><p>Terminales que quedan: <span class="gold">'+c.survivorsT.join(' · ')+'</span></p><div class="forecast-grid">'+nums.map(n=>'<span>'+n+'</span>').join('')+'</div><p class="muted">Método aplicado: '+c.method+'. Cruce de las 5 decenas restantes con los 5 terminales restantes: 25 números. Base: '+c.count+' resultados del horario de referencia.</p>';}
 $('makeForecast').onclick=makeForecast;
 function roundedRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 let pendingPosterFile=null;
@@ -181,15 +182,17 @@ function createPoster(){
  template.onload=()=>{
   const canvas=document.createElement('canvas');canvas.width=template.naturalWidth;canvas.height=template.naturalHeight;
   const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
-  // Coordenadas restauradas de la plantilla original 1404 x 1536.
-  const xs=[369,542,715,888,1063],ys=[547,694,838,984,1132];
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#080808';
-  ctx.font='900 68px Arial Black, Arial, sans-serif';
-  ctx.lineWidth=2.4;ctx.strokeStyle='#080808';
+  // Coordenadas de la plantilla oficial 1199 x 1312.
+  const xs=[540,680,820,960,1100],ys=[765,835,905,975,1045];
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#080808';ctx.lineWidth=3;
+  ctx.font='900 48px Arial Black, Arial, sans-serif';
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,xs[col],ys[row]);ctx.fillText(label,xs[col],ys[row]);});
-  const dateParts=String(currentForecast.date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  const dateLabel=dateParts?dateParts[3]+'-'+dateParts[2]+'-'+dateParts[1]:String(currentForecast.date||'').replaceAll('/','-');
-  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#111';ctx.font='900 42px Arial Black, Arial, sans-serif';ctx.lineWidth=1;ctx.strokeStyle='#111';ctx.strokeText(dateLabel,942,405,500);ctx.fillText(dateLabel,942,405,500);ctx.restore();
+  const dateParts=String(currentForecast.date||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+  const dateLabel=dateParts?dateParts[3]+'/'+dateParts[2]+'/'+dateParts[1]:String(currentForecast.date||'').replaceAll('-','/');
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2;ctx.font='900 38px Arial Black, Arial, sans-serif';ctx.strokeText(dateLabel,850,445,480);ctx.fillText(dateLabel,850,445,480);ctx.restore();
+  const drawCircles=(values,centers,y)=>{ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2;ctx.font='900 32px Arial Black, Arial, sans-serif';values.forEach((v,i)=>{const label=String(v).padStart(2,'0');ctx.strokeText(label,centers[i],y);ctx.fillText(label,centers[i],y);});ctx.restore();};
+  drawCircles(currentForecast.discardDecenas||[],[550,610,670,730,790],615);
+  drawCircles(currentForecast.discardTerminales||[],[880,940,1000,1060,1120],615);
   canvas.toBlob(async blob=>{
    if(!blob){status.textContent='No se pudo crear la imagen.';return;}
    const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
@@ -237,6 +240,6 @@ function createPoster(){
   },'image/png');
  };
  template.onerror=()=>{status.textContent='No se pudo cargar la plantilla original. Comprueba la conexión e inténtalo otra vez.';};
- template.src='./file_00000000d15081f5920af22809da0299.png?v=3';
+ template.src='./descarte-dorado-plantilla-oficial.png?v=1';
 }
 $('sharePoster').onclick=createPoster;
