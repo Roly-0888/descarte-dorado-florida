@@ -182,17 +182,17 @@ function createPoster(){
  template.onload=()=>{
   const canvas=document.createElement('canvas');canvas.width=template.naturalWidth;canvas.height=template.naturalHeight;
   const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
-  // Coordenadas de la plantilla oficial 1199 x 1312.
-  const xs=[540,680,820,960,1100],ys=[765,835,905,975,1045];
+  // Coordenadas de la plantilla oficial 1404 x 1536.
+  const xs=[642,805,968,1131,1294],ys=[764,884,1004,1124,1244];
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#080808';ctx.lineWidth=3;
   ctx.font='900 48px Arial Black, Arial, sans-serif';
   currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,xs[col],ys[row]);ctx.fillText(label,xs[col],ys[row]);});
   const dateParts=String(currentForecast.date||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
   const dateLabel=dateParts?dateParts[3]+'/'+dateParts[2]+'/'+dateParts[1]:String(currentForecast.date||'').replaceAll('-','/');
-  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2;ctx.font='900 38px Arial Black, Arial, sans-serif';ctx.strokeText(dateLabel,850,445,480);ctx.fillText(dateLabel,850,445,480);ctx.restore();
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2;ctx.font='900 38px Arial Black, Arial, sans-serif';ctx.strokeText(dateLabel,1000,480,560);ctx.fillText(dateLabel,1000,480,560);ctx.restore();
   const drawCircles=(values,centers,y)=>{ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2;ctx.font='900 32px Arial Black, Arial, sans-serif';values.forEach((v,i)=>{const label=String(v).padStart(2,'0');ctx.strokeText(label,centers[i],y);ctx.fillText(label,centers[i],y);});ctx.restore();};
-  drawCircles(currentForecast.discardDecenas||[],[550,610,670,730,790],615);
-  drawCircles(currentForecast.discardTerminales||[],[880,940,1000,1060,1120],615);
+  drawCircles(currentForecast.discardDecenas||[],[610,650,690,730,770],585);
+  drawCircles(currentForecast.discardTerminales||[],[1080,1120,1160,1200,1240],585);
   canvas.toBlob(async blob=>{
    if(!blob){status.textContent='No se pudo crear la imagen.';return;}
    const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
@@ -240,6 +240,6 @@ function createPoster(){
   },'image/png');
  };
  template.onerror=()=>{status.textContent='No se pudo cargar la plantilla original. Comprueba la conexión e inténtalo otra vez.';};
- template.src='./file_00000000d15081f5920af22809da0299.png?v=3';
+ template.src='./file_000000002b9c81f59d2845edb6ea2482.png?v=1';
 }
 $('sharePoster').onclick=createPoster;
