@@ -182,17 +182,25 @@ function createPoster(){
  template.onload=()=>{
   const canvas=document.createElement('canvas');canvas.width=template.naturalWidth;canvas.height=template.naturalHeight;
   const ctx=canvas.getContext('2d');ctx.drawImage(template,0,0);
-  // Coordenadas de la plantilla oficial 1404 x 1536.
-  const xs=[642,805,968,1131,1294],ys=[764,884,1004,1124,1244];
+  // Coordenadas corregidas según la plantilla oficial 1404 x 1536.
+  // Se limpia el interior de las 25 casillas para eliminar los números de muestra impresos.
+  const cellX=[550,690,830,970,1110],cellY=[738,818,898,978,1058];
+  const left=[486,626,766,906,1046],top=[700,780,860,940,1020];
+  ctx.save();ctx.fillStyle='#020203';
+  for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+    roundedRect(ctx,left[col]+5,top[row]+5,134,72,12);ctx.fill();
+  }
+  ctx.restore();
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#080808';ctx.lineWidth=3;
-  ctx.font='900 48px Arial Black, Arial, sans-serif';
-  currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,xs[col],ys[row]);ctx.fillText(label,xs[col],ys[row]);});
+  ctx.font='900 42px Arial Black, Arial, sans-serif';
+  currentForecast.nums.forEach((n,i)=>{const row=Math.floor(i/5),col=i%5;const label=String(n).padStart(2,'0');ctx.strokeText(label,cellX[col],cellY[row]);ctx.fillText(label,cellX[col],cellY[row]);});
   const dateParts=String(currentForecast.date||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
   const dateLabel=dateParts?dateParts[3]+'/'+dateParts[2]+'/'+dateParts[1]:String(currentForecast.date||'').replaceAll('-','/');
   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2;ctx.font='900 38px Arial Black, Arial, sans-serif';ctx.strokeText(dateLabel,1000,480,560);ctx.fillText(dateLabel,1000,480,560);ctx.restore();
-  const drawCircles=(values,centers,y)=>{ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=2;ctx.font='900 32px Arial Black, Arial, sans-serif';values.forEach((v,i)=>{const label=String(v).padStart(2,'0');ctx.strokeText(label,centers[i],y);ctx.fillText(label,centers[i],y);});ctx.restore();};
-  drawCircles(currentForecast.discardDecenas||[],[610,650,690,730,770],585);
-  drawCircles(currentForecast.discardTerminales||[],[1080,1120,1160,1200,1240],585);
+  // Las decenas se muestran como 20, 30... y los terminales como dígitos simples.
+  const drawValues=(values,centers,y,formatter)=>{ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle='#090909';ctx.lineWidth=3;ctx.font='900 30px Arial Black, Arial, sans-serif';values.forEach((v,i)=>{const label=formatter(v);ctx.strokeText(label,centers[i],y);ctx.fillText(label,centers[i],y);});ctx.restore();};
+  drawValues(currentForecast.discardDecenas||[],[650,695,740,785,830],585,v=>String(Number(v)*10).padStart(2,'0'));
+  drawValues(currentForecast.discardTerminales||[],[1010,1045,1080,1115,1150],585,v=>String(v));
   canvas.toBlob(async blob=>{
    if(!blob){status.textContent='No se pudo crear la imagen.';return;}
    const fileName='mentes-maestras-florida-'+currentForecast.date+'.png';
